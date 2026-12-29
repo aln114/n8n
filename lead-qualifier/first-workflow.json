@@ -1,0 +1,165 @@
+{
+  "name": "My First Workflow",
+  "nodes": [
+    {
+      "id": "3a11521e-f35a-5d06-b2c2-07a7a5290572",
+      "name": "Read Me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -280
+      ],
+      "parameters": {
+        "content": "## Your first workflow\nPress **Execute** at the bottom and fill in the form that opens. Then come back here and double-click the last green step to read the answer.\n\nTry it twice: once with a budget of 5000 and once with 100.",
+        "height": 200,
+        "width": 900,
+        "color": 4
+      }
+    },
+    {
+      "id": "cfc02c8c-bcdd-558b-bf7a-8fd12d460af1",
+      "name": "When The Form Is Sent",
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.8,
+      "position": [
+        0,
+        60
+      ],
+      "parameters": {
+        "formTitle": "Tell us about your project",
+        "formDescription": "This is a practice form. Nothing leaves your PC.",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Name",
+              "fieldType": "text",
+              "requiredField": true
+            },
+            {
+              "fieldLabel": "Budget",
+              "fieldType": "number",
+              "requiredField": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "webhookId": "06741397-b7e2-5e28-ac6f-6e0ea8aef858"
+    },
+    {
+      "id": "3550afa5-2083-526d-9a9e-74a563750301",
+      "name": "Is It A Big Budget?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        260,
+        60
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "ce7ba83c-4204-5adf-a5a9-bd5d01f8159a",
+              "leftValue": "={{ $json.Budget }}",
+              "rightValue": 1000,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "11566ca8-9ba3-584c-8b15-7102ffb8ea6d",
+      "name": "Say Good Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        540,
+        -20
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "44d43769-ed9d-54da-b318-e2f43b4d21dd",
+              "name": "answer",
+              "value": "={{ $json.Name }} has a budget of {{ $json.Budget }}. Call them today.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "b0c40356-96e1-515c-b6e5-85b0309de96d",
+      "name": "Say Maybe Later",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        540,
+        180
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "304228df-2572-5d2c-83e9-ab2ad70779ee",
+              "name": "answer",
+              "value": "={{ $json.Name }} has a budget of {{ $json.Budget }}. Send a friendly note.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "When The Form Is Sent": {
+      "main": [
+        [
+          {
+            "node": "Is It A Big Budget?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is It A Big Budget?": {
+      "main": [
+        [
+          {
+            "node": "Say Good Lead",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Say Maybe Later",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

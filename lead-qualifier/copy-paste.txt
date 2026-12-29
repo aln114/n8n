@@ -10,7 +10,7 @@ tailscale funnel --bg --set-path=/webhook-waiting-telegram http://127.0.0.1:5678
 tailscale funnel status
 
 ============================================================
-STEP C: Start n8n. Run in PowerShell.
+STEP C: Start n8n, or double-click start-n8n.cmd. Run in PowerShell.
 ============================================================
 
 cd C:\n8n
@@ -45,6 +45,12 @@ STEP H: Google redirect address.
 ============================================================
 
 http://localhost:5678/rest/oauth2-credential/callback
+
+============================================================
+PART 9: Heading to type after your last form question.
+============================================================
+
+n8n_status
 
 ============================================================
 PART 5: First test. Press Execute in n8n first, then run in PowerShell.

@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Free n8n lead qualifier</title><meta name="claude:search" content="A beginner's step-by-step guide to building a free lead qualifier in n8n on a Windows PC. It also covers a chat that builds new n8n workflows from a written prompt. It opens with a short description, a list of what you need and an overview of all steps. It has setup checklists, a copyable workflow JSON, a reference for every node, tests, fixes and variations. White and grey layout with one yellow block. Also known as an n8n tutorial or automation build guide.">
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Free n8n lead qualifier</title><meta name="claude:search" content="A beginner's step-by-step guide to building a free lead qualifier in n8n on a Windows PC. It also covers a chat that builds new n8n workflows from a written prompt. It has a tiny first workflow for practice, double-click Windows files and a Google Form route. It opens with a short description, a list of what you need and an overview of all steps. It has setup checklists, a copyable workflow JSON, a reference for every node, tests, fixes and variations. White and grey layout with one yellow block. Also known as an n8n tutorial or automation build guide.">
 <meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&display=swap"><style>:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f1f1ee);--pl:light-dark(#d8d8d4,#34342f);--sf:light-dark(#efefec,#262623);--mut:light-dark(#55554f,#b5b5ad);--y:#ffe600}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}html{scroll-padding-top:72px}
@@ -29,15 +29,15 @@ figure{margin:20px 0}img{max-width:100%;display:block;border:1px solid var(--pl)
 <div class="ask"><b>3 You decide</b><ol><li>Score 60 or more: Telegram asks you<i>Waits up to 24 hours</i></li><li>Below 60: marked cold<i>Goes straight to the log</i></li><li>No usable answer: you get an alert</li></ol></div>
 <div><b>4 Output and audit</b><ol><li>Approved: save a Gmail draft</li><li>Declined or no answer: only mark it</li><li>Update the sheet, write the log</li></ol></div>
 <div class="err"><b>5 Error handling</b>If any step in a live run fails after its retries, you get a Telegram message with the step, the error and the run number.</div></div></header>
-<nav aria-label="Sections"><div class="w scroll"><a href="#start">Start here</a><a href="#basics">Basics</a><a href="#part-1">1 Blueprint</a><a href="#part-2">2 Setup</a><a href="#part-3">3 Workflow</a><a href="#part-4">4 Every node</a><a href="#part-5">5 Test and go live</a><a href="#part-6">6 Upgrades</a><a href="#part-7">7 Variations</a><a href="#part-8">8 Build from a prompt</a><a href="#sources">Sources</a></div></nav><section id="start"><div class="w"><h2>Start here</h2>
-<p>You will build this on your own computer, with your own accounts. Everything you need is on this page, including the finished workflow to copy. Allow an afternoon for the first setup.</p>
+<nav aria-label="Sections"><div class="w scroll"><a href="#start">Start here</a><a href="#basics">Basics</a><a href="#part-1">1 Blueprint</a><a href="#part-2">2 Setup</a><a href="#part-3">3 Workflow</a><a href="#part-4">4 Every node</a><a href="#part-5">5 Go live</a><a href="#part-6">6 Upgrades</a><a href="#part-7">7 Variations</a><a href="#part-8">8 Builder</a><a href="#part-9">9 Google Form</a><a href="#sources">Sources</a></div></nav><section id="start"><div class="w"><h2>Start here</h2>
+<p>You will build this on your own computer, with your own accounts. Everything you need is on this page, including the finished workflow to copy. Allow an afternoon for the first setup. If you only want to see n8n work today, do Step A, Step C and the <a href="#first-workflow">tiny first workflow</a>.</p>
 <h3>What you need first</h3><ul>
-<li>A 64-bit PC with Windows 11, or Windows 10 version 22H2, 8 GB of memory and permission to install programs. It must stay on while the workflow is live.</li>
+<li>A 64-bit PC with Windows 11, or Windows 10 version 22H2, 8 GB of memory and permission to install programs. It must be on for the workflow to work.</li>
 <li>A Google account, for Sheets, Gmail and the Gemini AI.</li>
 <li>Telegram on your phone.</li>
 <li>No payment card for any of the steps here.</li></ul>
 <h3>The whole job, start to finish</h3>
-<table class="stack"><thead><tr><th>Step</th><th>What you do</th><th>What you have afterwards</th></tr></thead><tbody><tr><td>1</td><td><a href="#basics">Read the basics</a></td><td>You know what a node, a credential and an execution are</td></tr><tr><td>2</td><td><a href="#step-a">Install Docker Desktop</a></td><td>The program that n8n runs in</td></tr><tr><td>3</td><td><a href="#step-b">Set up Tailscale</a></td><td>A free public web address for your PC</td></tr><tr><td>4</td><td><a href="#step-c">Start n8n</a></td><td>n8n open in your browser, with your own login</td></tr><tr><td>5</td><td><a href="#step-d">Make the webhook key</a></td><td>A lock on the address that receives leads</td></tr><tr><td>6</td><td><a href="#step-e">Create a Telegram bot</a></td><td>A bot that asks you to approve replies</td></tr><tr><td>7</td><td><a href="#step-f">Get a Gemini key</a></td><td>AI that can score leads</td></tr><tr><td>8</td><td><a href="#step-g">Create the Google Sheet</a> and <a href="#step-h">connect Google</a></td><td>A lead list and Gmail drafts that n8n can write to</td></tr><tr><td>9</td><td><a href="#part-3">Paste in the workflow</a></td><td>The complete automation, with your details filled in</td></tr><tr><td>10</td><td><a href="#first-test">Send a test lead</a></td><td>Proof that it works with your accounts</td></tr><tr><td>11</td><td><a href="#go-live">Go live</a></td><td>New leads handled as they arrive</td></tr><tr><td>12</td><td><a href="#part-8">Add the workflow builder</a> (optional)</td><td>New workflows made from a sentence or two</td></tr></tbody></table>
+<table class="stack"><thead><tr><th>Step</th><th>What you do</th><th>What you have afterwards</th></tr></thead><tbody><tr><td>1</td><td><a href="#basics">Read the basics</a></td><td>You know what a node, a credential and an execution are</td></tr><tr><td>2</td><td><a href="#step-a">Install Docker Desktop</a></td><td>The program that n8n runs in</td></tr><tr><td>3</td><td><a href="#step-b">Set up Tailscale</a></td><td>A free public web address for your PC</td></tr><tr><td>4</td><td><a href="#step-c">Start n8n</a></td><td>n8n open in your browser, with your own login</td></tr><tr><td>5</td><td><a href="#first-workflow">Try a tiny first workflow</a></td><td>Your first success, with no accounts needed</td></tr><tr><td>6</td><td><a href="#step-d">Make the webhook key</a></td><td>A lock on the address that receives leads</td></tr><tr><td>7</td><td><a href="#step-e">Create a Telegram bot</a></td><td>A bot that asks you to approve replies</td></tr><tr><td>8</td><td><a href="#step-f">Get a Gemini key</a></td><td>AI that can score leads</td></tr><tr><td>9</td><td><a href="#step-g">Create the Google Sheet</a> and <a href="#step-h">connect Google</a></td><td>A lead list and Gmail drafts that n8n can write to</td></tr><tr><td>10</td><td><a href="#part-3">Paste in the workflow</a></td><td>The complete automation, with your details filled in</td></tr><tr><td>11</td><td><a href="#first-test">Send a test lead</a></td><td>Proof that it works with your accounts</td></tr><tr><td>12</td><td><a href="#go-live">Go live</a></td><td>New leads handled as they arrive</td></tr><tr><td>13</td><td><a href="#part-8">Add the workflow builder</a> (optional)</td><td>New workflows made from a sentence or two</td></tr><tr><td>14</td><td><a href="#part-9">Add a Google Form</a> (optional)</td><td>Leads that wait for you while the PC is off</td></tr></tbody></table>
 <p>Tick the boxes as you go. The ticks are saved in your own browser, so you can close the page and carry on later. If something goes wrong, look in <a href="#problems">the most likely problems</a>.</p>
 <h3>Follow one lead through</h3><ol>
 <li>Asha fills in a contact form and asks for a website with online ordering.</li>
@@ -69,7 +69,7 @@ figure{margin:20px 0}img{max-width:100%;display:block;border:1px solid var(--pl)
 <p>The workflow was imported into a real n8n 3.7.6 and run through these cases: approve, decline, no answer, repeat lead, cold lead, broken lead, wrong key, a stranger pressing the button, unreadable AI answer, main AI model down, both AI models down, and Gmail failing followed by a retry. All behaved as described here.</p>
 <p>Google, Telegram and Gemini were replaced by stand-ins, because the real ones need your accounts. So your own first run in Part 5 is the first test against the real services. The Windows, Tailscale and Google sign-in steps come from the official documents and were not clicked through.</p>
 <h3>Where “free” has limits</h3>
-<table class="stack"><thead><tr><th>Service</th><th>Free allowance</th><th>The catch</th></tr></thead><tbody><tr><td>n8n, self-hosted</td><td>No charge and no limit on runs</td><td>Your PC must be on and awake. When it is off, leads sent to it are lost.</td></tr><tr><td>Google Gemini</td><td>About 500 requests a day and 15 a minute for Flash-Lite, according to <a href="https://www.aifreeapi.com/en/posts/google-gemini-api-free-tier">an October 2026 reading</a>. Google publishes no fixed number; see yours in <a href="https://aistudio.google.com/rate-limit">AI Studio</a>.</td><td>Each new lead uses one request, so about 500 leads a day is the ceiling for the main model. The backup model, Gemma 4, showed 14,400 a day in the same reading. Google may use free-tier content to improve its products.</td></tr><tr><td>Google Sheets, Gmail, Telegram bot</td><td>No charge</td><td>None at this volume.</td></tr><tr><td>Tailscale</td><td>Personal plan, up to 6 users</td><td>Funnel, the part used here, is still labelled beta.</td></tr><tr><td>Docker Desktop</td><td>Free for personal use and for companies under 250 people and $10 million revenue</td><td>Needs 64-bit Windows and 8 GB of memory.</td></tr><tr><td>Execution Data Redaction</td><td>Not free</td><td>It needs n8n Enterprise. The free substitute is in the security checklist below.</td></tr></tbody></table>
+<table class="stack"><thead><tr><th>Service</th><th>Free allowance</th><th>The catch</th></tr></thead><tbody><tr><td>n8n, self-hosted</td><td>No charge and no limit on runs</td><td>Your PC must be on and awake. When it is off, leads sent straight to it are lost. The Google Form in Part 9 avoids that.</td></tr><tr><td>Google Gemini</td><td>About 500 requests a day and 15 a minute for Flash-Lite, according to <a href="https://www.aifreeapi.com/en/posts/google-gemini-api-free-tier">an October 2026 reading</a>. Google publishes no fixed number; see yours in <a href="https://aistudio.google.com/rate-limit">AI Studio</a>.</td><td>Each new lead uses one request, so about 500 leads a day is the ceiling for the main model. The backup model, Gemma 4, showed 14,400 a day in the same reading. Google may use free-tier content to improve its products.</td></tr><tr><td>Google Sheets, Gmail, Telegram bot</td><td>No charge</td><td>None at this volume.</td></tr><tr><td>Tailscale</td><td>Personal plan, up to 6 users</td><td>Funnel, the part used here, is still labelled beta.</td></tr><tr><td>Docker Desktop</td><td>Free for personal use and for companies under 250 people and $10 million revenue</td><td>Needs 64-bit Windows and 8 GB of memory.</td></tr><tr><td>Execution Data Redaction</td><td>Not free</td><td>It needs n8n Enterprise. The free substitute is in the security checklist below.</td></tr></tbody></table>
 <p>In the EEA, the UK and Switzerland, Google’s terms ask for the paid Gemini service once your tool serves other people.</p>
 </div></section><section id="part-2"><div class="w"><h2>Part 2: Accounts, credentials and security</h2>
 <p>Do these in order. Keep a private note open for the keys you collect, and delete it when you finish.</p>
@@ -107,6 +107,375 @@ volumes:
 </code></pre></div></div></li><li class="tick"><input type="checkbox" id="step-10"><label for="step-10">If you like, replace both <b>Etc/UTC</b> values with your time zone, such as <code>Asia/Kolkata</code> or <code>Europe/Berlin</code>.</label></li><li class="tick"><input type="checkbox" id="step-11"><label for="step-11">Choose File, Save as. Set “Save as type” to <b>All files</b>, name it <code>docker-compose.yml</code> and save it in <code>C:\n8n</code>.</label></li><li class="tick"><input type="checkbox" id="step-12"><label for="step-12">In PowerShell, run these two lines. The first start downloads about 300 MB.</label></li><li class='sub'><div><div class="code "><button type="button" class="copy">Copy</button><pre><code>cd C:\n8n
 docker compose up -d</code></pre></div></div></li><li class="tick"><input type="checkbox" id="step-13"><label for="step-13">Open <code>http://localhost:5678</code> in your browser and create the owner account. It lives only on your PC. Use a strong password.</label></li></ul>
 <div class="box"><p><b>Everyday commands</b>, run from <code>C:\n8n</code>: stop with <code>docker compose stop</code>, start with <code>docker compose up -d</code>, see problems with <code>docker compose logs --tail 50</code>.</p><p>Never run <code>docker compose down -v</code>. The <code>-v</code> deletes your workflows and credentials.</p></div>
+
+<h3 id="files">Double-click files, so you can skip the commands</h3><p>These four files do the everyday jobs. Keep them in the same folder as <code>docker-compose.yml</code>.</p>
+<table class="stack"><thead><tr><th>File</th><th>What it does</th></tr></thead><tbody><tr><td>start-n8n.cmd</td><td>Starts Docker Desktop if needed, starts n8n and opens it in your browser. You can use it in place of the two commands above.</td></tr><tr><td>stop-n8n.cmd</td><td>Stops n8n. Your workflows and keys are kept.</td></tr><tr><td>backup-n8n.cmd</td><td>Stops n8n for a moment and saves everything in a dated file in the backups folder. The file holds the keys to your accounts, so keep it private.</td></tr><tr><td>restore-n8n.cmd</td><td>Puts a backup back, also on a new PC. Drag the backup file onto it and type YES. It replaces what is in n8n now.</td></tr></tbody></table>
+<p>Windows may warn you the first time, because the files come from the internet. You can open them in Notepad to read what they do. If you have only this page, paste each one into Notepad and save it under its name, with “Save as type” set to All files.</p>
+<div class="scripts"><details class='files'><summary><b>start-n8n.cmd</b></summary><div><div class="code "><button type="button" class="copy">Copy</button><pre><code>@echo off
+setlocal
+title Start n8n
+cd /d &quot;%~dp0&quot;
+if not exist docker-compose.yml (
+  echo docker-compose.yml is missing. Keep this file in the same folder as it.
+  goto fail
+)
+where docker &gt;nul 2&gt;nul
+if errorlevel 1 (
+  echo Docker Desktop is not installed yet. Follow Step A of the guide.
+  goto fail
+)
+docker info &gt;nul 2&gt;nul
+if not errorlevel 1 goto up
+echo Starting Docker Desktop. This can take a few minutes...
+start &quot;&quot; &quot;%ProgramFiles%\Docker\Docker\Docker Desktop.exe&quot;
+set tries=0
+:waitdocker
+ping -n 6 127.0.0.1 &gt;nul
+docker info &gt;nul 2&gt;nul
+if not errorlevel 1 goto up
+set /a tries+=1
+if %tries% lss 60 goto waitdocker
+echo Docker Desktop did not start. Open it yourself, then try again.
+goto fail
+
+:up
+echo Starting n8n. The first time downloads about 300 MB...
+docker compose up -d
+if errorlevel 1 (
+  echo n8n did not start. The lines above say why.
+  goto fail
+)
+set tries=0
+:waitn8n
+curl -s -f -o nul http://localhost:5678/healthz/readiness
+if not errorlevel 1 goto ready
+ping -n 3 127.0.0.1 &gt;nul
+set /a tries+=1
+if %tries% lss 60 goto waitn8n
+echo n8n is taking long. Wait a minute, then open http://localhost:5678
+goto fail
+
+:ready
+findstr /c:&quot;YOUR-PC.YOUR-TAILNET&quot; docker-compose.yml &gt;nul
+if not errorlevel 1 (
+  echo.
+  echo Note: docker-compose.yml still has the example address.
+  echo That is fine for practice. Do Step B before the lead qualifier.
+)
+echo.
+echo n8n is running at http://localhost:5678
+start &quot;&quot; http://localhost:5678
+ping -n 9 127.0.0.1 &gt;nul
+exit /b 0
+
+:fail
+echo.
+pause
+exit /b 1
+</code></pre></div></div></details><details class='files'><summary><b>stop-n8n.cmd</b></summary><div><div class="code "><button type="button" class="copy">Copy</button><pre><code>@echo off
+setlocal
+title Stop n8n
+cd /d &quot;%~dp0&quot;
+if not exist docker-compose.yml (
+  echo docker-compose.yml is missing. Keep this file in the same folder as it.
+  goto fail
+)
+docker info &gt;nul 2&gt;nul
+if errorlevel 1 (
+  echo Docker is not running. Double-click start-n8n.cmd first.
+  goto fail
+)
+docker compose stop
+if errorlevel 1 goto fail
+echo.
+echo n8n is stopped. Your workflows and keys are kept.
+ping -n 6 127.0.0.1 &gt;nul
+exit /b 0
+
+:fail
+echo.
+pause
+exit /b 1
+</code></pre></div></div></details><details class='files'><summary><b>backup-n8n.cmd</b></summary><div><div class="code "><button type="button" class="copy">Copy</button><pre><code>@echo off
+setlocal
+title Back up n8n
+cd /d &quot;%~dp0&quot;
+if not exist docker-compose.yml (
+  echo docker-compose.yml is missing. Keep this file in the same folder as it.
+  goto fail
+)
+docker info &gt;nul 2&gt;nul
+if errorlevel 1 (
+  echo Docker is not running. Double-click start-n8n.cmd first.
+  goto fail
+)
+set stamp=
+for /f %%i in (&#x27;powershell -NoProfile -Command &quot;Get-Date -Format yyyy-MM-dd_HHmmss&quot;&#x27;) do set stamp=%%i
+if not defined stamp (
+  echo Could not read the date, so no backup was made.
+  goto fail
+)
+if not exist backups mkdir backups
+set &quot;file=backups\n8n-%stamp%.tar&quot;
+
+echo Stopping n8n for a moment so the copy is complete...
+docker compose stop
+if errorlevel 1 goto fail
+docker cp n8n:/home/node/.n8n - &gt; &quot;%file%&quot;
+set result=%errorlevel%
+echo Starting n8n again...
+docker compose start
+tar -tf &quot;%file%&quot; &gt; &quot;%TEMP%\n8n-backup-check.txt&quot; 2&gt;nul
+findstr /c:&quot;.n8n/database.sqlite-wal&quot; &quot;%TEMP%\n8n-backup-check.txt&quot; &gt;nul
+if errorlevel 1 set result=1
+if not &quot;%result%&quot;==&quot;0&quot; (
+  ren &quot;%file%&quot; &quot;FAILED-n8n-%stamp%.tar&quot;
+  echo The backup failed. The lines above say why.
+  goto fail
+)
+echo.
+echo Saved %file%
+echo It holds your workflows AND the keys to your accounts. Keep it private.
+echo Copy it to a USB stick too, in case this PC breaks.
+echo.
+pause
+exit /b 0
+
+:fail
+echo.
+pause
+exit /b 1
+</code></pre></div></div></details><details class='files'><summary><b>restore-n8n.cmd</b></summary><div><div class="code "><button type="button" class="copy">Copy</button><pre><code>@echo off
+setlocal
+title Restore n8n
+cd /d &quot;%~dp0&quot;
+if not exist docker-compose.yml (
+  echo docker-compose.yml is missing. Keep this file in the same folder as it.
+  goto fail
+)
+docker info &gt;nul 2&gt;nul
+if errorlevel 1 (
+  echo Docker is not running. Double-click start-n8n.cmd first.
+  goto fail
+)
+if &quot;%~1&quot;==&quot;&quot; (
+  echo Drag a backup file from the backups folder onto restore-n8n.cmd.
+  goto fail
+)
+if /i not &quot;%~x1&quot;==&quot;.tar&quot; (
+  echo That is not an n8n backup. Its name should end in .tar
+  goto fail
+)
+if not exist &quot;%~1&quot; (
+  echo That file could not be found.
+  goto fail
+)
+tar -tf &quot;%~1&quot; &gt; &quot;%TEMP%\n8n-backup-check.txt&quot; 2&gt;nul
+findstr /c:&quot;.n8n/database.sqlite-wal&quot; &quot;%TEMP%\n8n-backup-check.txt&quot; &gt;nul
+if errorlevel 1 (
+  echo That file is not a complete n8n backup, so nothing was changed.
+  goto fail
+)
+echo This replaces the workflows and keys in n8n now with the backup:
+echo   %~nx1
+echo Run backup-n8n.cmd first if you want to keep what is there now.
+echo.
+set answer=
+set /p answer=Type YES to continue: 
+if not &quot;%answer%&quot;==&quot;YES&quot; (
+  echo Nothing was changed.
+  goto fail
+)
+docker compose stop
+docker compose create
+if errorlevel 1 goto fail
+docker cp - n8n:/home/node &lt; &quot;%~1&quot;
+if errorlevel 1 (
+  echo The restore failed. Run it again with a good backup file.
+  goto fail
+)
+docker compose start
+if errorlevel 1 goto fail
+echo.
+echo Restored. Open http://localhost:5678 in a minute and sign in.
+echo.
+pause
+exit /b 0
+
+:fail
+echo.
+pause
+exit /b 1
+</code></pre></div></div></details></div>
+<p>They were tested with a stand-in for Docker in a program that imitates Windows, and the backup and restore steps were tested with a real n8n. They have not been run on a real Windows PC yet.</p>
+<h3 id="first-workflow">Try a tiny first workflow</h3><p>Do this as soon as n8n is open. It needs no accounts and no keys. It shows a form, checks the budget and gives an answer.</p>
+<ul class="ticks"><li class="tick"><input type="checkbox" id="first-1"><label for="first-1">Press <b>Copy</b> on the block below. In n8n, click <b>+</b>, then <b>New workflow</b>. Click the empty canvas and press <b>Ctrl+V</b>. If n8n asks “Pasting this from an AI tool?”, choose <b>Skip</b>.</label></li><li class='sub'><div><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+  &quot;name&quot;: &quot;My First Workflow&quot;,
+  &quot;nodes&quot;: [
+    {
+      &quot;id&quot;: &quot;3a11521e-f35a-5d06-b2c2-07a7a5290572&quot;,
+      &quot;name&quot;: &quot;Read Me&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        -60,
+        -280
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;## Your first workflow\nPress **Execute** at the bottom and fill in the form that opens. Then come back here and double-click the last green step to read the answer.\n\nTry it twice: once with a budget of 5000 and once with 100.&quot;,
+        &quot;height&quot;: 200,
+        &quot;width&quot;: 900,
+        &quot;color&quot;: 4
+      }
+    },
+    {
+      &quot;id&quot;: &quot;cfc02c8c-bcdd-558b-bf7a-8fd12d460af1&quot;,
+      &quot;name&quot;: &quot;When The Form Is Sent&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.formTrigger&quot;,
+      &quot;typeVersion&quot;: 2.8,
+      &quot;position&quot;: [
+        0,
+        60
+      ],
+      &quot;parameters&quot;: {
+        &quot;formTitle&quot;: &quot;Tell us about your project&quot;,
+        &quot;formDescription&quot;: &quot;This is a practice form. Nothing leaves your PC.&quot;,
+        &quot;formFields&quot;: {
+          &quot;values&quot;: [
+            {
+              &quot;fieldLabel&quot;: &quot;Name&quot;,
+              &quot;fieldType&quot;: &quot;text&quot;,
+              &quot;requiredField&quot;: true
+            },
+            {
+              &quot;fieldLabel&quot;: &quot;Budget&quot;,
+              &quot;fieldType&quot;: &quot;number&quot;,
+              &quot;requiredField&quot;: true
+            }
+          ]
+        },
+        &quot;options&quot;: {}
+      },
+      &quot;webhookId&quot;: &quot;06741397-b7e2-5e28-ac6f-6e0ea8aef858&quot;
+    },
+    {
+      &quot;id&quot;: &quot;3550afa5-2083-526d-9a9e-74a563750301&quot;,
+      &quot;name&quot;: &quot;Is It A Big Budget?&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.if&quot;,
+      &quot;typeVersion&quot;: 2.3,
+      &quot;position&quot;: [
+        260,
+        60
+      ],
+      &quot;parameters&quot;: {
+        &quot;conditions&quot;: {
+          &quot;options&quot;: {
+            &quot;caseSensitive&quot;: true,
+            &quot;leftValue&quot;: &quot;&quot;,
+            &quot;typeValidation&quot;: &quot;strict&quot;,
+            &quot;version&quot;: 2
+          },
+          &quot;conditions&quot;: [
+            {
+              &quot;id&quot;: &quot;ce7ba83c-4204-5adf-a5a9-bd5d01f8159a&quot;,
+              &quot;leftValue&quot;: &quot;={{ $json.Budget }}&quot;,
+              &quot;rightValue&quot;: 1000,
+              &quot;operator&quot;: {
+                &quot;type&quot;: &quot;number&quot;,
+                &quot;operation&quot;: &quot;gte&quot;
+              }
+            }
+          ],
+          &quot;combinator&quot;: &quot;and&quot;
+        },
+        &quot;options&quot;: {}
+      }
+    },
+    {
+      &quot;id&quot;: &quot;11566ca8-9ba3-584c-8b15-7102ffb8ea6d&quot;,
+      &quot;name&quot;: &quot;Say Good Lead&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.set&quot;,
+      &quot;typeVersion&quot;: 3.5,
+      &quot;position&quot;: [
+        540,
+        -20
+      ],
+      &quot;parameters&quot;: {
+        &quot;assignments&quot;: {
+          &quot;assignments&quot;: [
+            {
+              &quot;id&quot;: &quot;44d43769-ed9d-54da-b318-e2f43b4d21dd&quot;,
+              &quot;name&quot;: &quot;answer&quot;,
+              &quot;value&quot;: &quot;={{ $json.Name }} has a budget of {{ $json.Budget }}. Call them today.&quot;,
+              &quot;type&quot;: &quot;string&quot;
+            }
+          ]
+        },
+        &quot;options&quot;: {}
+      }
+    },
+    {
+      &quot;id&quot;: &quot;b0c40356-96e1-515c-b6e5-85b0309de96d&quot;,
+      &quot;name&quot;: &quot;Say Maybe Later&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.set&quot;,
+      &quot;typeVersion&quot;: 3.5,
+      &quot;position&quot;: [
+        540,
+        180
+      ],
+      &quot;parameters&quot;: {
+        &quot;assignments&quot;: {
+          &quot;assignments&quot;: [
+            {
+              &quot;id&quot;: &quot;304228df-2572-5d2c-83e9-ab2ad70779ee&quot;,
+              &quot;name&quot;: &quot;answer&quot;,
+              &quot;value&quot;: &quot;={{ $json.Name }} has a budget of {{ $json.Budget }}. Send a friendly note.&quot;,
+              &quot;type&quot;: &quot;string&quot;
+            }
+          ]
+        },
+        &quot;options&quot;: {}
+      }
+    }
+  ],
+  &quot;connections&quot;: {
+    &quot;When The Form Is Sent&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Is It A Big Budget?&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Is It A Big Budget?&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Say Good Lead&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ],
+        [
+          {
+            &quot;node&quot;: &quot;Say Maybe Later&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    }
+  },
+  &quot;settings&quot;: {
+    &quot;executionOrder&quot;: &quot;v1&quot;
+  },
+  &quot;active&quot;: false
+}</code></pre></div></div></li><li class="tick"><input type="checkbox" id="first-2"><label for="first-2">Press <b>Execute</b> at the bottom. A form opens in a new tab. If nothing opens, allow pop-ups for localhost.</label></li><li class="tick"><input type="checkbox" id="first-3"><label for="first-3">Type any name and the budget 5000, then press <b>Submit</b>.</label></li><li class="tick"><input type="checkbox" id="first-4"><label for="first-4">Go back to the n8n tab. The steps that ran are green. Double-click <b>Say Good Lead</b> and read the answer on the right.</label></li><li class="tick"><input type="checkbox" id="first-5"><label for="first-5">Do it again with the budget 100. This time <b>Say Maybe Later</b> turns green.</label></li><li class="tick"><input type="checkbox" id="first-6"><label for="first-6">Open <b>Is It A Big Budget?</b>, change 1000 to another number and try again. You have now edited a workflow.</label></li></ul>
+<figure><img src="first.jpg" alt="The first workflow after a run with a small budget, with a green line from the form to Say Maybe Later" loading="lazy"><figcaption>After a budget of 100. The green line shows the path it took.</figcaption></figure>
+<p>The lead qualifier works the same way: a trigger, a check, then different paths. It only has more steps.</p>
 <h3 id="step-d">Step D: Create the webhook key</h3>
 <ul class="ticks"><li class="tick"><input type="checkbox" id="step-14"><label for="step-14">In PowerShell, run this to make a random key, and save the result.</label></li><li class='sub'><div><div class="code "><button type="button" class="copy">Copy</button><pre><code>[guid]::NewGuid().ToString(&quot;N&quot;) + [guid]::NewGuid().ToString(&quot;N&quot;)</code></pre></div></div></li><li class="tick"><input type="checkbox" id="step-15"><label for="step-15">In n8n, click <b>+</b> at the top left, then <b>New credential</b>. Search <b>Header Auth</b> and continue.</label></li><li class="tick"><input type="checkbox" id="step-16"><label for="step-16">Name: <code>x-api-key</code>. Value: your random key. Rename the credential to <b>Lead webhook key</b> and save.</label></li></ul>
 <h3 id="step-e">Step E: Create the Telegram bot</h3>
@@ -2286,7 +2655,7 @@ Invoke-RestMethod -Method Post `
 <ul class="ticks"><li class="tick"><input type="checkbox" id="step-51"><label for="step-51">Press <b>Publish</b> at the top right. Alerts for failures now work by themselves, because the workflow contains its own Error Trigger. There is no separate Error Workflow to pick.</label></li><li class="tick"><input type="checkbox" id="step-52"><label for="step-52">Send one lead to the live address. Use the PowerShell test with <code>https://your address/webhook/new-lead</code>, or this curl command.</label></li><li class='sub'><div><div class="code "><button type="button" class="copy">Copy</button><pre><code>curl -X POST &quot;https://YOUR-PC.YOUR-TAILNET.ts.net/webhook/new-lead&quot; \
   -H &quot;x-api-key: PASTE_YOUR_WEBHOOK_KEY&quot; \
   -H &quot;Content-Type: application/json&quot; \
-  -d &#x27;{&quot;name&quot;:&quot;Asha Rao&quot;,&quot;email&quot;:&quot;asha@raobakery.example&quot;,&quot;phone&quot;:&quot;+1 555 0100&quot;,&quot;company&quot;:&quot;Rao Bakery&quot;,&quot;message&quot;:&quot;We need our website rebuilt with online ordering before the end of March. Budget is around 5,000.&quot;,&quot;source&quot;:&quot;contact-form&quot;}&#x27;</code></pre></div></div></li><li class="tick"><input type="checkbox" id="step-53"><label for="step-53">Prove that alerts work: put a wrong letter in the sheet ID in Settings, publish, and send a lead with a new email. A “Workflow failed” message should arrive. Correct the ID and publish again.</label></li><li class="tick"><input type="checkbox" id="step-54"><label for="step-54">Point your website form at the live address. The request must come from your site’s server or form tool, with the <code>x-api-key</code> header.</label></li><li class="tick"><input type="checkbox" id="step-55"><label for="step-55">Stop Windows from sleeping: Settings, System, Power. Leads that arrive while the PC is off are lost.</label></li><li class="tick"><input type="checkbox" id="step-56"><label for="step-56">Before each change, use <b>…</b>, <b>Export JSON</b> to keep a copy. <b>…</b>, <b>Version history</b> shows earlier versions to compare with. After changing anything, publish again, or the old version keeps running.</label></li><li class="tick"><input type="checkbox" id="step-57"><label for="step-57">Back up your keys: the container’s <code>n8n_data</code> volume holds the encryption key for your credentials. Without it, you would enter each credential again.</label></li></ul>
+  -d &#x27;{&quot;name&quot;:&quot;Asha Rao&quot;,&quot;email&quot;:&quot;asha@raobakery.example&quot;,&quot;phone&quot;:&quot;+1 555 0100&quot;,&quot;company&quot;:&quot;Rao Bakery&quot;,&quot;message&quot;:&quot;We need our website rebuilt with online ordering before the end of March. Budget is around 5,000.&quot;,&quot;source&quot;:&quot;contact-form&quot;}&#x27;</code></pre></div></div></li><li class="tick"><input type="checkbox" id="step-53"><label for="step-53">Prove that alerts work: put a wrong letter in the sheet ID in Settings, publish, and send a lead with a new email. A “Workflow failed” message should arrive. Correct the ID and publish again.</label></li><li class="tick"><input type="checkbox" id="step-54"><label for="step-54">Point your website form at the live address. The request must come from your site’s server or form tool, with the <code>x-api-key</code> header.</label></li><li class="tick"><input type="checkbox" id="step-55"><label for="step-55">Stop Windows from sleeping: Settings, System, Power. Leads sent straight to n8n while the PC is off are lost, unless you use the Google Form in Part 9.</label></li><li class="tick"><input type="checkbox" id="step-56"><label for="step-56">Before each change, use <b>…</b>, <b>Export JSON</b> to keep a copy. <b>…</b>, <b>Version history</b> shows earlier versions to compare with. After changing anything, publish again, or the old version keeps running.</label></li><li class="tick"><input type="checkbox" id="step-57"><label for="step-57">Make a backup: double-click <code>backup-n8n.cmd</code> now, and again after each big change. It saves your workflows and keys in a folder called backups. Copy that file to a USB stick and keep it private.</label></li></ul>
 <h3>Updating n8n later</h3><p>The setup file pins version 3.7.6, the one tested here. To update, change that number in docker-compose.yml, run <code>docker compose up -d</code>, and repeat your first test.</p>
 </div></section><section id="part-6"><div class="w"><h2>Part 6: Three upgrades for later</h2>
 <h3>Stop two identical leads that arrive in the same second</h3><p>The repeat check reads the sheet, so two copies sent at the same moment could both pass. Create an n8n <b>Data table</b> called seen_leads with an email column. Check and insert there right after Clean And Check Lead. Data tables are built in and free.</p>
@@ -2766,6 +3135,339 @@ Invoke-RestMethod -Method Post `
 <p><b>Not tested:</b> the real Gemini, and running a generated workflow with real accounts. AI can misunderstand you, so check each new workflow and test it before you publish.</p>
 <h3>If the builder has a problem</h3>
 <table class="stack"><thead><tr><th>What you see</th><th>Fix</th></tr></thead><tbody><tr><td>“The free AI has reached its limit”</td><td>Wait a minute. If it still fails, try again tomorrow.</td></tr><tr><td>“The AI key did not work”</td><td>Check the credential in both Gemini steps.</td></tr><tr><td>“I designed the workflow, but n8n did not save it”</td><td>Check the Base URL and the API key in Create Workflow In n8n. The key may have expired.</td></tr><tr><td>A red triangle on a step in the new workflow</td><td>It still needs something from the list, usually a credential.</td></tr></tbody></table>
+</div></section><section id="part-9"><div class="w"><h2>Part 9: Keep leads while your PC is off</h2>
+<p>Use a free Google Form as your contact form. Google collects the answers in your sheet at any hour. A small workflow checks the sheet every 10 minutes while n8n is on and passes new answers to the lead qualifier.</p>
+<p>It is also the easiest contact form to set up, because your website needs no code and never sees your webhook key. Finish Part 5 first, because the lead qualifier must be published.</p>
+<figure><img src="form-leads.jpg" alt="The Google Form Leads workflow in n8n, seven steps in one row" loading="lazy"><figcaption>The Google Form Leads workflow.</figcaption></figure>
+<h3>Make the form</h3>
+<ul class="ticks"><li class="tick"><input type="checkbox" id="gform-1"><label for="gform-1">Open <a href="https://forms.new">forms.new</a> and add five short questions called <b>Name</b>, <b>Email</b>, <b>Phone</b>, <b>Company</b> and <b>Message</b>. Make Name, Email and Message required.</label></li><li class="tick"><input type="checkbox" id="gform-2"><label for="gform-2">Open <b>Responses</b>, then the <b>More</b> menu, then <b>Select destination for responses</b>. Choose <b>Select existing spreadsheet</b> and pick your Lead Qualifier sheet.</label></li><li class="tick"><input type="checkbox" id="gform-3"><label for="gform-3">Open the sheet. It has a new tab for the answers. In row 1, type <code>n8n_status</code> in the first empty cell after Message.</label></li><li class="tick"><input type="checkbox" id="gform-4"><label for="gform-4">Write down the exact name of the new tab, such as Form Responses 1.</label></li></ul>
+<h3>Add the workflow</h3>
+<ul class="ticks"><li class="tick"><input type="checkbox" id="gflow-1"><label for="gflow-1">Press <b>Copy</b> on the form block below. In n8n, make a new workflow, click the empty canvas and press <b>Ctrl+V</b>.</label></li><li class='sub'><div><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+  &quot;name&quot;: &quot;Google Form Leads&quot;,
+  &quot;nodes&quot;: [
+    {
+      &quot;id&quot;: &quot;080ad342-7d70-5fae-94f4-e5ba26504abf&quot;,
+      &quot;name&quot;: &quot;Read Me&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
+      &quot;typeVersion&quot;: 1,
+      &quot;position&quot;: [
+        -60,
+        -260
+      ],
+      &quot;parameters&quot;: {
+        &quot;content&quot;: &quot;## Leads from a Google Form\nPeople can fill in the form while your PC is off. Google keeps the answers, and this workflow picks them up when n8n runs again.\n\nPublish the **Lead Qualifier** first, fill in **Settings**, then publish this one. The answers tab needs a last column called **n8n_status**.&quot;,
+        &quot;height&quot;: 210,
+        &quot;width&quot;: 1700,
+        &quot;color&quot;: 4
+      }
+    },
+    {
+      &quot;id&quot;: &quot;ef6462bd-e21f-55b8-b60e-597ede2a2346&quot;,
+      &quot;name&quot;: &quot;Every 10 Minutes&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.scheduleTrigger&quot;,
+      &quot;typeVersion&quot;: 1.4,
+      &quot;position&quot;: [
+        0,
+        40
+      ],
+      &quot;parameters&quot;: {
+        &quot;rule&quot;: {
+          &quot;interval&quot;: [
+            {
+              &quot;field&quot;: &quot;minutes&quot;,
+              &quot;minutesInterval&quot;: 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      &quot;id&quot;: &quot;d0ed574f-0d1d-5e28-af89-037d68bf4bdd&quot;,
+      &quot;name&quot;: &quot;Settings&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.set&quot;,
+      &quot;typeVersion&quot;: 3.5,
+      &quot;position&quot;: [
+        240,
+        40
+      ],
+      &quot;parameters&quot;: {
+        &quot;assignments&quot;: {
+          &quot;assignments&quot;: [
+            {
+              &quot;id&quot;: &quot;60643e6b-6cea-5de5-b223-4fda9c729fe5&quot;,
+              &quot;name&quot;: &quot;google_sheet_id&quot;,
+              &quot;value&quot;: &quot;PASTE_YOUR_GOOGLE_SHEET_ID&quot;,
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;id&quot;: &quot;cc881681-ae55-52bd-ae78-0523af82deff&quot;,
+              &quot;name&quot;: &quot;form_tab_name&quot;,
+              &quot;value&quot;: &quot;Form Responses 1&quot;,
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;id&quot;: &quot;0c4a7a93-2d14-5262-984d-1949afbc7d97&quot;,
+              &quot;name&quot;: &quot;leads_per_run&quot;,
+              &quot;value&quot;: 10,
+              &quot;type&quot;: &quot;number&quot;
+            }
+          ]
+        },
+        &quot;options&quot;: {}
+      }
+    },
+    {
+      &quot;id&quot;: &quot;8d7699f4-c7b6-5345-a1ed-48b9ae0c5e4e&quot;,
+      &quot;name&quot;: &quot;Read Form Answers&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.googleSheets&quot;,
+      &quot;typeVersion&quot;: 4.7,
+      &quot;position&quot;: [
+        480,
+        40
+      ],
+      &quot;parameters&quot;: {
+        &quot;resource&quot;: &quot;sheet&quot;,
+        &quot;operation&quot;: &quot;read&quot;,
+        &quot;documentId&quot;: {
+          &quot;__rl&quot;: true,
+          &quot;mode&quot;: &quot;id&quot;,
+          &quot;value&quot;: &quot;={{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}&quot;
+        },
+        &quot;sheetName&quot;: {
+          &quot;__rl&quot;: true,
+          &quot;mode&quot;: &quot;name&quot;,
+          &quot;value&quot;: &quot;={{ $(&#x27;Settings&#x27;).first().json.form_tab_name }}&quot;
+        },
+        &quot;filtersUI&quot;: {},
+        &quot;options&quot;: {}
+      },
+      &quot;credentials&quot;: {
+        &quot;googleSheetsOAuth2Api&quot;: {
+          &quot;id&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;Google Sheets account&quot;
+        }
+      },
+      &quot;retryOnFail&quot;: true,
+      &quot;maxTries&quot;: 3,
+      &quot;waitBetweenTries&quot;: 5000
+    },
+    {
+      &quot;id&quot;: &quot;39f73398-e9dd-570a-b5ce-34aa21aba6a8&quot;,
+      &quot;name&quot;: &quot;Pick New Answers&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.code&quot;,
+      &quot;typeVersion&quot;: 2,
+      &quot;position&quot;: [
+        720,
+        40
+      ],
+      &quot;parameters&quot;: {
+        &quot;jsCode&quot;: &quot;// Keeps only the answers that have not been handled yet, oldest first.\nconst rows = $input.all().map(item =&gt; item.json);\nif (rows.length &amp;&amp; !(&#x27;n8n_status&#x27; in rows[0])) {\n  throw new Error(&#x27;Add a column called n8n_status after the last question in your form answers tab.&#x27;);\n}\nconst max = Number($(&#x27;Settings&#x27;).first().json.leads_per_run) || 10;\n\n// Finds an answer by a word in its question, so \&quot;Your email\&quot; works too.\nconst find = (row, words) =&gt; {\n  const key = Object.keys(row).find(k =&gt; words.some(w =&gt; k.toLowerCase().includes(w)));\n  return key ? String(row[key] ?? &#x27;&#x27;).trim() : &#x27;&#x27;;\n};\n\nreturn rows\n  .filter(row =&gt; {\n    const status = String(row.n8n_status ?? &#x27;&#x27;);\n    return status === &#x27;&#x27; || status.startsWith(&#x27;WILL RETRY&#x27;);\n  })\n  .filter(row =&gt; find(row, [&#x27;mail&#x27;]) || find(row, [&#x27;message&#x27;, &#x27;help&#x27;, &#x27;project&#x27;]))\n  .slice(0, max)\n  .map(row =&gt; ({ json: {\n    row_number: row.row_number,\n    lead: {\n      name: find(row, [&#x27;your name&#x27;, &#x27;full name&#x27;]) || String(row.Name ?? row.name ?? &#x27;&#x27;).trim(),\n      email: find(row, [&#x27;mail&#x27;]),\n      phone: find(row, [&#x27;phone&#x27;, &#x27;mobile&#x27;]),\n      company: find(row, [&#x27;company&#x27;, &#x27;business&#x27;]),\n      message: find(row, [&#x27;message&#x27;, &#x27;help&#x27;, &#x27;project&#x27;]),\n      source: &#x27;google-form&#x27;,\n    },\n  } }));&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;cd89888f-20aa-5346-afa7-546b020fb027&quot;,
+      &quot;name&quot;: &quot;Send To Lead Qualifier&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.httpRequest&quot;,
+      &quot;typeVersion&quot;: 4.5,
+      &quot;position&quot;: [
+        960,
+        40
+      ],
+      &quot;parameters&quot;: {
+        &quot;method&quot;: &quot;POST&quot;,
+        &quot;url&quot;: &quot;http://127.0.0.1:5678/webhook/new-lead&quot;,
+        &quot;authentication&quot;: &quot;genericCredentialType&quot;,
+        &quot;genericAuthType&quot;: &quot;httpHeaderAuth&quot;,
+        &quot;sendBody&quot;: true,
+        &quot;specifyBody&quot;: &quot;json&quot;,
+        &quot;jsonBody&quot;: &quot;={{ JSON.stringify($json.lead) }}&quot;,
+        &quot;options&quot;: {
+          &quot;batching&quot;: {
+            &quot;batch&quot;: {
+              &quot;batchSize&quot;: 1,
+              &quot;batchInterval&quot;: 6000
+            }
+          },
+          &quot;response&quot;: {
+            &quot;response&quot;: {
+              &quot;fullResponse&quot;: true,
+              &quot;neverError&quot;: true
+            }
+          },
+          &quot;timeout&quot;: 30000
+        }
+      },
+      &quot;credentials&quot;: {
+        &quot;httpHeaderAuth&quot;: {
+          &quot;id&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;Lead webhook key&quot;
+        }
+      },
+      &quot;onError&quot;: &quot;continueRegularOutput&quot;
+    },
+    {
+      &quot;id&quot;: &quot;fd37cb28-5926-5020-8783-10eddf1820cb&quot;,
+      &quot;name&quot;: &quot;Read The Reply&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.code&quot;,
+      &quot;typeVersion&quot;: 2,
+      &quot;position&quot;: [
+        1200,
+        40
+      ],
+      &quot;parameters&quot;: {
+        &quot;jsCode&quot;: &quot;// Turns the lead qualifier&#x27;s reply into a short status for the sheet.\nconst sent = $(&#x27;Pick New Answers&#x27;).all();\nreturn $input.all().map((item, i) =&gt; {\n  const code = Number(item.json.statusCode) || 0;\n  const body = item.json.body ?? {};\n  let status = `WILL RETRY: code ${code || &#x27;none&#x27;}`;\n  if (code === 202) status = `SENT ${body.lead_id ?? &#x27;&#x27;}`.trim();\n  if (code === 400) status = `NOT VALID: ${[].concat(body.errors ?? &#x27;check the answer&#x27;).join(&#x27;, &#x27;)}`;\n  if (code === 403) status = &#x27;WILL RETRY: wrong webhook key&#x27;;\n  if (code === 404) status = &#x27;WILL RETRY: publish the lead qualifier&#x27;;\n  return { json: { row_number: sent[i].json.row_number, n8n_status: status } };\n});&quot;
+      }
+    },
+    {
+      &quot;id&quot;: &quot;da35a3d6-9f08-581c-9a0f-07105bcc035e&quot;,
+      &quot;name&quot;: &quot;Mark The Answer&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.googleSheets&quot;,
+      &quot;typeVersion&quot;: 4.7,
+      &quot;position&quot;: [
+        1440,
+        40
+      ],
+      &quot;parameters&quot;: {
+        &quot;resource&quot;: &quot;sheet&quot;,
+        &quot;operation&quot;: &quot;update&quot;,
+        &quot;documentId&quot;: {
+          &quot;__rl&quot;: true,
+          &quot;mode&quot;: &quot;id&quot;,
+          &quot;value&quot;: &quot;={{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}&quot;
+        },
+        &quot;sheetName&quot;: {
+          &quot;__rl&quot;: true,
+          &quot;mode&quot;: &quot;name&quot;,
+          &quot;value&quot;: &quot;={{ $(&#x27;Settings&#x27;).first().json.form_tab_name }}&quot;
+        },
+        &quot;columns&quot;: {
+          &quot;mappingMode&quot;: &quot;defineBelow&quot;,
+          &quot;value&quot;: {
+            &quot;row_number&quot;: &quot;={{ $json.row_number }}&quot;,
+            &quot;n8n_status&quot;: &quot;={{ $json.n8n_status }}&quot;
+          },
+          &quot;matchingColumns&quot;: [
+            &quot;row_number&quot;
+          ],
+          &quot;schema&quot;: [
+            {
+              &quot;id&quot;: &quot;n8n_status&quot;,
+              &quot;displayName&quot;: &quot;n8n_status&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            },
+            {
+              &quot;id&quot;: &quot;row_number&quot;,
+              &quot;displayName&quot;: &quot;row_number&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;number&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            }
+          ],
+          &quot;attemptToConvertTypes&quot;: false,
+          &quot;convertFieldsToString&quot;: false
+        },
+        &quot;options&quot;: {
+          &quot;cellFormat&quot;: &quot;RAW&quot;
+        }
+      },
+      &quot;credentials&quot;: {
+        &quot;googleSheetsOAuth2Api&quot;: {
+          &quot;id&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;Google Sheets account&quot;
+        }
+      },
+      &quot;retryOnFail&quot;: true,
+      &quot;maxTries&quot;: 3,
+      &quot;waitBetweenTries&quot;: 5000
+    }
+  ],
+  &quot;connections&quot;: {
+    &quot;Every 10 Minutes&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Settings&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Settings&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Read Form Answers&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Read Form Answers&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Pick New Answers&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Pick New Answers&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Send To Lead Qualifier&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Send To Lead Qualifier&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Read The Reply&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Read The Reply&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Mark The Answer&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    }
+  },
+  &quot;settings&quot;: {
+    &quot;executionOrder&quot;: &quot;v1&quot;
+  },
+  &quot;active&quot;: false
+}</code></pre></div></div></li><li class="tick"><input type="checkbox" id="gflow-2"><label for="gflow-2">Open <b>Settings</b>. Fill in your sheet ID, the same one as in the lead qualifier, and the exact tab name.</label></li><li class="tick"><input type="checkbox" id="gflow-3"><label for="gflow-3">Open <b>Read Form Answers</b>, <b>Send To Lead Qualifier</b> and <b>Mark The Answer</b>, and check that Credential is filled in.</label></li><li class="tick"><input type="checkbox" id="gflow-4"><label for="gflow-4">Fill in your form once, then press <b>Execute</b> in n8n. The n8n_status cell should change to SENT, and Telegram should ask you about the lead.</label></li><li class="tick"><input type="checkbox" id="gflow-5"><label for="gflow-5">Press <b>Publish</b>. Then share the form link, or use Send in Google Forms to put the form on your website.</label></li></ul>
+<h3>What n8n_status tells you</h3>
+<table class="stack"><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td>Empty</td><td>Not picked up yet. It is checked every 10 minutes while n8n is on.</td></tr><tr><td>SENT LEAD-…</td><td>Passed to the lead qualifier. The number matches the Leads tab.</td></tr><tr><td>NOT VALID</td><td>The email or message is missing or wrong. To try again, correct the row and clear this cell.</td></tr><tr><td>WILL RETRY: publish the lead qualifier</td><td>The lead qualifier is not published. It tries again by itself.</td></tr><tr><td>WILL RETRY: wrong webhook key</td><td>Pick the Lead webhook key credential in Send To Lead Qualifier.</td></tr></tbody></table>
+<h3>Good to know</h3><ul>
+<li><b>It works through a backlog slowly.</b> It sends up to 10 answers every 10 minutes, 6 seconds apart, to stay inside Gemini’s limit per minute.</li>
+<li><b>Only the form is safe while the PC is off.</b> Leads sent straight to the webhook address still need the PC to be on.</li>
+<li><b>Turn on alerts for this workflow too.</b> Open its <b>…</b> menu, then Settings, and pick the lead qualifier as the error workflow.</li></ul>
+<h3>What was tested, and what was not</h3>
+<p>In n8n 3.7.6 with a stand-in for Google Sheets, new answers were sent once, a wrong email was marked, and answers waited while the lead qualifier was unpublished and went through afterwards. A real Google Form was not used. The steps in Google Forms come from <a href="https://support.google.com/docs/answer/2917686?hl=en">Google’s help page</a>.</p>
 </div></section><section id="sources"><div class="w"><h2>Sources</h2><p>Checked on 29 December 2026.</p><ul>
 <li><a href="https://docs.n8n.io/changelog/v30-breaking-changes">n8n 3.0 breaking changes</a> and <a href="https://docs.n8n.io/changelog/">n8n changelog</a></li>
 <li><a href="https://docs.n8n.io/deploy/host-n8n/configure-n8n/security/redact-execution-data">n8n: redact execution data</a> and <a href="https://docs.n8n.io/deploy/host-n8n/configure-n8n/durable-scheduler">n8n: durable scheduler</a></li>
@@ -2773,10 +3475,11 @@ Invoke-RestMethod -Method Post `
 <li><a href="https://www.aifreeapi.com/en/posts/google-gemini-api-free-tier">Gemini free-tier readings</a> and <a href="https://luciqa.com/blog/groq-free-tier-rate-limits/">Groq free-tier limits</a>, both from third parties</li>
 <li><a href="https://support.google.com/cloud/answer/15549945?hl=en">Google: Personal, External and Testing apps</a></li>
 <li><a href="https://tailscale.com/docs/features/tailscale-funnel">Tailscale Funnel</a>, <a href="https://tailscale.com/docs/reference/tailscale-cli/funnel">its commands</a> and <a href="https://tailscale.com/docs/account/manage-plans/free-plans-discounts">free plans</a></li>
-<li><a href="https://docs.docker.com/desktop/setup/install/windows-install/">Docker Desktop for Windows</a></li></ul></div></section><script>{
+<li><a href="https://docs.docker.com/desktop/setup/install/windows-install/">Docker Desktop for Windows</a></li>
+<li><a href="https://support.google.com/docs/answer/2917686?hl=en">Google Forms: where to save responses</a></li></ul></div></section><script>{
 const K='lead-guide-ticks';let s={};try{s=JSON.parse(localStorage.getItem(K))||{}}catch{}
 for(const c of document.querySelectorAll('.tick input')){c.checked=!!s[c.id];c.addEventListener('change',()=>{s[c.id]=c.checked;try{localStorage.setItem(K,JSON.stringify(s))}catch{}})}
 for(const b of document.querySelectorAll('.copy'))b.addEventListener('click',async()=>{const t=b.parentElement.querySelector('code');try{await navigator.clipboard.writeText(t.textContent);b.textContent='Copied'}catch{const r=document.createRange();r.selectNodeContents(t);const g=getSelection();g.removeAllRanges();g.addRange(r);b.textContent='Press Ctrl+C'}setTimeout(()=>b.textContent='Copy',2500)});
-const d=[...document.querySelectorAll('details')],all=document.getElementById('all');d[0].open=true;
+const d=[...document.querySelectorAll('#part-4 details')],all=document.getElementById('all');d[0].open=true;
 all.addEventListener('click',()=>{const o=!d.every(x=>x.open);d.forEach(x=>x.open=o);all.textContent=o?'Close all nodes':'Open all nodes'});
 }</script></body></html>

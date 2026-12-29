@@ -1,0 +1,318 @@
+{
+  "name": "Google Form Leads",
+  "nodes": [
+    {
+      "id": "080ad342-7d70-5fae-94f4-e5ba26504abf",
+      "name": "Read Me",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        -260
+      ],
+      "parameters": {
+        "content": "## Leads from a Google Form\nPeople can fill in the form while your PC is off. Google keeps the answers, and this workflow picks them up when n8n runs again.\n\nPublish the **Lead Qualifier** first, fill in **Settings**, then publish this one. The answers tab needs a last column called **n8n_status**.",
+        "height": 210,
+        "width": 1700,
+        "color": 4
+      }
+    },
+    {
+      "id": "ef6462bd-e21f-55b8-b60e-597ede2a2346",
+      "name": "Every 10 Minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        0,
+        40
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 10
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "d0ed574f-0d1d-5e28-af89-037d68bf4bdd",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        240,
+        40
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "60643e6b-6cea-5de5-b223-4fda9c729fe5",
+              "name": "google_sheet_id",
+              "value": "PASTE_YOUR_GOOGLE_SHEET_ID",
+              "type": "string"
+            },
+            {
+              "id": "cc881681-ae55-52bd-ae78-0523af82deff",
+              "name": "form_tab_name",
+              "value": "Form Responses 1",
+              "type": "string"
+            },
+            {
+              "id": "0c4a7a93-2d14-5262-984d-1949afbc7d97",
+              "name": "leads_per_run",
+              "value": 10,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "8d7699f4-c7b6-5345-a1ed-48b9ae0c5e4e",
+      "name": "Read Form Answers",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        480,
+        40
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "read",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.google_sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Settings').first().json.form_tab_name }}"
+        },
+        "filtersUI": {},
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "39f73398-e9dd-570a-b5ce-34aa21aba6a8",
+      "name": "Pick New Answers",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        40
+      ],
+      "parameters": {
+        "jsCode": "// Keeps only the answers that have not been handled yet, oldest first.\nconst rows = $input.all().map(item => item.json);\nif (rows.length && !('n8n_status' in rows[0])) {\n  throw new Error('Add a column called n8n_status after the last question in your form answers tab.');\n}\nconst max = Number($('Settings').first().json.leads_per_run) || 10;\n\n// Finds an answer by a word in its question, so \"Your email\" works too.\nconst find = (row, words) => {\n  const key = Object.keys(row).find(k => words.some(w => k.toLowerCase().includes(w)));\n  return key ? String(row[key] ?? '').trim() : '';\n};\n\nreturn rows\n  .filter(row => {\n    const status = String(row.n8n_status ?? '');\n    return status === '' || status.startsWith('WILL RETRY');\n  })\n  .filter(row => find(row, ['mail']) || find(row, ['message', 'help', 'project']))\n  .slice(0, max)\n  .map(row => ({ json: {\n    row_number: row.row_number,\n    lead: {\n      name: find(row, ['your name', 'full name']) || String(row.Name ?? row.name ?? '').trim(),\n      email: find(row, ['mail']),\n      phone: find(row, ['phone', 'mobile']),\n      company: find(row, ['company', 'business']),\n      message: find(row, ['message', 'help', 'project']),\n      source: 'google-form',\n    },\n  } }));"
+      }
+    },
+    {
+      "id": "cd89888f-20aa-5346-afa7-546b020fb027",
+      "name": "Send To Lead Qualifier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        960,
+        40
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:5678/webhook/new-lead",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.lead) }}",
+        "options": {
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 6000
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "",
+          "name": "Lead webhook key"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "fd37cb28-5926-5020-8783-10eddf1820cb",
+      "name": "Read The Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1200,
+        40
+      ],
+      "parameters": {
+        "jsCode": "// Turns the lead qualifier's reply into a short status for the sheet.\nconst sent = $('Pick New Answers').all();\nreturn $input.all().map((item, i) => {\n  const code = Number(item.json.statusCode) || 0;\n  const body = item.json.body ?? {};\n  let status = `WILL RETRY: code ${code || 'none'}`;\n  if (code === 202) status = `SENT ${body.lead_id ?? ''}`.trim();\n  if (code === 400) status = `NOT VALID: ${[].concat(body.errors ?? 'check the answer').join(', ')}`;\n  if (code === 403) status = 'WILL RETRY: wrong webhook key';\n  if (code === 404) status = 'WILL RETRY: publish the lead qualifier';\n  return { json: { row_number: sent[i].json.row_number, n8n_status: status } };\n});"
+      }
+    },
+    {
+      "id": "da35a3d6-9f08-581c-9a0f-07105bcc035e",
+      "name": "Mark The Answer",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1440,
+        40
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "update",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.google_sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "={{ $('Settings').first().json.form_tab_name }}"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "row_number": "={{ $json.row_number }}",
+            "n8n_status": "={{ $json.n8n_status }}"
+          },
+          "matchingColumns": [
+            "row_number"
+          ],
+          "schema": [
+            {
+              "id": "n8n_status",
+              "displayName": "n8n_status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "row_number",
+              "displayName": "row_number",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "number",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    }
+  ],
+  "connections": {
+    "Every 10 Minutes": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Read Form Answers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read Form Answers": {
+      "main": [
+        [
+          {
+            "node": "Pick New Answers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pick New Answers": {
+      "main": [
+        [
+          {
+            "node": "Send To Lead Qualifier",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send To Lead Qualifier": {
+      "main": [
+        [
+          {
+            "node": "Read The Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read The Reply": {
+      "main": [
+        [
+          {
+            "node": "Mark The Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "active": false
+}

@@ -1,9 +1,11 @@
 # Free AI lead qualifier with n8n
 
-[n8n](https://n8n.io) is a tool that connects your apps so they do repetitive work for you. This project is a beginner guide and two ready-made workflows that run on your own Windows PC using free tools. No coding is needed.
+[n8n](https://n8n.io) is a tool that connects your apps so they do repetitive work for you. This project is a beginner guide and four ready-made workflows that run on your own Windows PC using free tools. No coding is needed.
 
 1. **Lead qualifier:** someone fills in your contact form, and AI scores the lead and drafts a reply. You approve it in Telegram, and the reply waits in your Gmail drafts. Every lead is saved to a Google Sheet.
 2. **Workflow builder:** type what you want in plain words. It makes a new n8n workflow and lists what you need to add or change.
+3. **Tiny first workflow:** a practice run that needs no accounts, so you can see n8n work on day one.
+4. **Google Form leads:** people fill in a free Google Form at any hour, and n8n picks up the answers when your PC is on.
 
 ![The lead qualifier workflow in n8n](lead-qualifier/guide/canvas.jpg)
 
@@ -21,7 +23,7 @@ You can also [read the guide here](lead-qualifier/n8n-lead-qualifier-guide.pdf) 
 - A Google account
 - Telegram on your phone
 
-You don't need a payment card. The lead qualifier only works while your PC is on.
+You don't need a payment card. The workflows run only while your PC is on. With the Google Form, leads wait in your sheet until then.
 
 ## What's in each folder
 
@@ -32,7 +34,11 @@ You don't need a payment card. The lead qualifier only works while your PC is on
 | [`n8n-lead-qualifier-guide.pdf`](lead-qualifier/n8n-lead-qualifier-guide.pdf) | The step-by-step guide |
 | [`guide/`](lead-qualifier/guide) | The same guide as a web page. Download it and open `index.html` |
 | [`lead-qualifier.workflow.json`](lead-qualifier/lead-qualifier.workflow.json) | The workflow to import into n8n |
+| [`first-workflow.json`](lead-qualifier/first-workflow.json) | The tiny practice workflow |
+| [`google-form-leads.workflow.json`](lead-qualifier/google-form-leads.workflow.json) | Picks up answers from a Google Form |
 | [`docker-compose.yml`](lead-qualifier/docker-compose.yml) | Starts n8n on your PC |
+| [`start-n8n.cmd`](lead-qualifier/start-n8n.cmd), [`stop-n8n.cmd`](lead-qualifier/stop-n8n.cmd) | Double-click to start or stop n8n |
+| [`backup-n8n.cmd`](lead-qualifier/backup-n8n.cmd), [`restore-n8n.cmd`](lead-qualifier/restore-n8n.cmd) | Save everything in n8n, or put a backup back |
 | [`copy-paste.txt`](lead-qualifier/copy-paste.txt) | Every command from the guide, ready to copy |
 | **`workflow-builder/`** | |
 | [`workflow-builder.json`](workflow-builder/workflow-builder.json) | The builder to import into n8n |
@@ -40,6 +46,6 @@ You don't need a payment card. The lead qualifier only works while your PC is on
 
 ## Good to know
 
-- **Tested so far:** both workflows were tested in n8n with stand-ins for the outside services, such as the AI. The Windows setup and real account sign-ins have not been tested yet, so run the guide's test steps before you rely on it.
+- **Tested so far:** the workflows were tested in n8n with stand-ins for the outside services, such as the AI. The Windows setup and real account sign-ins have not been tested yet, so run the guide's test steps before you rely on it.
 - **Privacy:** Google may use text sent to its free AI to improve its products.
-- **Keep your keys private:** the files here are blank templates. Never upload a copy that has your own keys, tokens or addresses in it.
+- **Keep your keys private:** the files here are blank templates. Never upload a copy that has your own keys, tokens or addresses in it, or anything from the `backups` folder.

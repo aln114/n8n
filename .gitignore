@@ -1,0 +1,4 @@
+# n8n backups hold account keys. Never upload them.
+backups/
+*.tar
+.env
