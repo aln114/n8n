@@ -1,0 +1,121 @@
+Copy from here while you follow the PDF guide. Replace anything in CAPITALS with your own value.
+
+============================================================
+STEP B: Tailscale. Run one line at a time in PowerShell.
+============================================================
+
+tailscale funnel --bg --set-path=/webhook http://127.0.0.1:5678/webhook
+tailscale funnel --bg --set-path=/webhook-waiting http://127.0.0.1:5678/webhook-waiting
+tailscale funnel --bg --set-path=/webhook-waiting-telegram http://127.0.0.1:5678/webhook-waiting-telegram
+tailscale funnel status
+
+============================================================
+STEP C: Start n8n. Run in PowerShell.
+============================================================
+
+cd C:\n8n
+docker compose up -d
+
+============================================================
+STEP D: Make a random webhook key. Run in PowerShell.
+============================================================
+
+[guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N")
+
+============================================================
+STEP E: Find your Telegram chat ID. Open in a browser.
+============================================================
+
+https://api.telegram.org/botTOKEN/getUpdates
+
+============================================================
+STEP G: First sheet tab, named Leads. Paste into cell A1.
+============================================================
+
+lead_id	received_at	name	email	phone	company	message	source	score	reason	summary	status	email_subject	email_body	updated_at
+
+============================================================
+STEP G: Second sheet tab, named Audit. Paste into cell A1.
+============================================================
+
+time	lead_id	event	detail	execution_id
+
+============================================================
+STEP H: Google redirect address.
+============================================================
+
+http://localhost:5678/rest/oauth2-credential/callback
+
+============================================================
+PART 5: First test. Press Execute in n8n first, then run in PowerShell.
+============================================================
+
+$lead = @{
+  name    = "Asha Rao"
+  email   = "asha@raobakery.example"
+  phone   = "+1 555 0100"
+  company = "Rao Bakery"
+  message = "We need our website rebuilt with online ordering before the end of March. Budget is around 5,000."
+  source  = "test"
+} | ConvertTo-Json
+
+Invoke-RestMethod -Method Post `
+  -Uri "http://localhost:5678/webhook-test/new-lead" `
+  -Headers @{ "x-api-key" = "PASTE_YOUR_WEBHOOK_KEY" } `
+  -ContentType "application/json" -Body $lead
+
+============================================================
+PART 5: Live test, after you publish. Run in PowerShell.
+============================================================
+
+$lead = @{
+  name    = "Asha Rao"
+  email   = "asha@raobakery.example"
+  phone   = "+1 555 0100"
+  company = "Rao Bakery"
+  message = "We need our website rebuilt with online ordering before the end of March. Budget is around 5,000."
+  source  = "test"
+} | ConvertTo-Json
+
+Invoke-RestMethod -Method Post `
+  -Uri "https://YOUR-PC.YOUR-TAILNET.ts.net/webhook/new-lead" `
+  -Headers @{ "x-api-key" = "PASTE_YOUR_WEBHOOK_KEY" } `
+  -ContentType "application/json" -Body $lead
+
+============================================================
+PART 5: Live test with curl, for Mac, Linux or a server.
+============================================================
+
+curl -X POST "https://YOUR-PC.YOUR-TAILNET.ts.net/webhook/new-lead" \
+  -H "x-api-key: PASTE_YOUR_WEBHOOK_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"name":"Asha Rao","email":"asha@raobakery.example","phone":"+1 555 0100","company":"Rao Bakery","message":"We need our website rebuilt with online ordering before the end of March. Budget is around 5,000.","source":"contact-form"}'
+
+============================================================
+PART 8: Workflow builder. Page where you make the API key.
+============================================================
+
+http://localhost:5678/settings/api
+
+============================================================
+PART 8: Scope to tick.
+============================================================
+
+workflow:create
+
+============================================================
+PART 8: Base URL for the n8n API credential.
+============================================================
+
+http://127.0.0.1:5678/api/v1
+
+============================================================
+PART 8: Prompts to try in the chat.
+============================================================
+
+Every morning at 8, send me the top 5 AI news stories on Telegram.
+
+When someone fills in a form with their name, email and question, save it to a Google Sheet and draft a reply in Gmail with AI.
+
+Make a Telegram bot that answers questions with AI and remembers the chat.
+

@@ -1,0 +1,88 @@
+WORKFLOW BUILDER: SAY WHAT YOU WANT, GET A WORKFLOW
+
+You type what you want in plain words. A new workflow appears in your n8n,
+and you get a numbered list of what to add or change.
+
+It is free. It uses the same Google Gemini key as the lead qualifier.
+
+
+BEFORE YOU START
+  - n8n is running on your PC (steps A to C of the guide).
+  - You have added your Google Gemini credential in n8n (step F of the guide).
+
+
+SET IT UP ONCE (about 5 minutes)
+
+1. Get a key that lets the builder save workflows
+   a. Open http://localhost:5678/settings/api
+      (or in n8n: Settings, then n8n API).
+   b. Press "Create API key".
+   c. Label: Workflow Builder
+   d. Expiration: choose "Never", or pick a date and make a
+      new key when it runs out.
+   e. Scopes: choose "Custom", type  workflow:create  in the search box and
+      tick workflow:create. The key can then add workflows and nothing else.
+   f. Press Save and copy the key. n8n shows it only once. Don't share it.
+
+2. Add the builder
+   a. In n8n, create a new workflow.
+   b. Open the ... menu at the top, choose Import JSON and pick
+      workflow-builder.json. If n8n asks about an AI tool, press Skip.
+
+3. Fill in three things
+   a. Open "Create Workflow In n8n". Under Credential, create a new one:
+        API Key:   paste the key from step 1
+        Base URL:  http://127.0.0.1:5678/api/v1
+      Save it.
+   b. Open "Gemini Flash" and pick your Google Gemini credential.
+      Do the same in "Gemini Flash-Lite Backup".
+   c. Open "My Settings" and set timezone to yours, for example
+      Asia/Kolkata, Europe/London or America/New_York.
+
+Leave the builder unpublished. It works from its own page, and nobody else
+can reach it.
+
+
+USE IT
+
+1. Open the builder and press "Open chat" at the bottom.
+2. Say three things in one message:
+     when it should start, what it should do, where the result should go.
+3. Wait up to a minute or two. You get a link and a list called
+   "Add or change these".
+4. Open the link. The new workflow is switched off, and the same list is on
+   a note inside it. Work through the list.
+5. Press Execute to test it. When it does what you want, press Publish.
+
+Prompts to try:
+  - Every morning at 8, send me the top 5 AI news stories on Telegram.
+  - When someone fills in a form with their name, email and question, save it
+    to a Google Sheet and draft a reply in Gmail with AI.
+  - Make a Telegram bot that answers questions with AI and remembers the chat.
+
+
+GOOD TO KNOW
+  - It doesn't remember earlier messages. To change a result, send the whole
+    request again with the change. That makes a new workflow, so delete the
+    one you don't want.
+  - AI can misunderstand you. Always test before you publish.
+  - It knows 48 common n8n steps, including Gmail, Google Sheets, Drive,
+    Calendar, Docs, Telegram, Slack, Discord, Notion, GitHub, forms, RSS and AI.
+    For other apps it uses a general web request that you finish yourself.
+  - Free limit: the better model allowed about 20 prompts a day in December
+    2026. After that the backup model takes over, with about 500 a day.
+    Google can change these numbers.
+  - Google may use text sent to its free AI to improve its products. Don't put
+    passwords, keys or private details in a prompt.
+  - It was made for n8n 3.7.6, the version in your setup file.
+
+
+IF SOMETHING GOES WRONG
+  "The free AI has reached its limit"
+      Wait a minute. If it still fails, try again tomorrow.
+  "The AI key did not work"
+      Check the credential in both Gemini steps.
+  "I designed the workflow, but n8n did not save it"
+      Check the Base URL and the API key in "Create Workflow In n8n".
+  A step in the new workflow shows a red triangle
+      It still needs something from the list, usually a credential.

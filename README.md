@@ -1,0 +1,45 @@
+# Free AI lead qualifier with n8n
+
+[n8n](https://n8n.io) is a tool that connects your apps so they do repetitive work for you. This project is a beginner guide and two ready-made workflows that run on your own Windows PC using free tools. No coding is needed.
+
+1. **Lead qualifier:** someone fills in your contact form, and AI scores the lead and drafts a reply. You approve it in Telegram, and the reply waits in your Gmail drafts. Every lead is saved to a Google Sheet.
+2. **Workflow builder:** type what you want in plain words. It makes a new n8n workflow and lists what you need to add or change.
+
+![The lead qualifier workflow in n8n](lead-qualifier/guide/canvas.jpg)
+
+## Start here
+
+1. Download **[the kit (zip)](lead-qualifier/n8n-lead-qualifier-kit.zip)**: open the link and press the download button. It has the guide and every file you need.
+2. Unzip it and open `n8n-lead-qualifier-guide.pdf`.
+3. Follow the guide in order. Allow an afternoon for the first setup.
+
+You can also [read the guide here](lead-qualifier/n8n-lead-qualifier-guide.pdf) first.
+
+## What you need
+
+- A 64-bit PC with Windows 11, or Windows 10 version 22H2, and 8 GB of memory
+- A Google account
+- Telegram on your phone
+
+You don't need a payment card. The lead qualifier only works while your PC is on.
+
+## What's in each folder
+
+| File | What it is |
+| --- | --- |
+| **`lead-qualifier/`** | |
+| [`n8n-lead-qualifier-kit.zip`](lead-qualifier/n8n-lead-qualifier-kit.zip) | The guide and all the setup files in one download |
+| [`n8n-lead-qualifier-guide.pdf`](lead-qualifier/n8n-lead-qualifier-guide.pdf) | The step-by-step guide |
+| [`guide/`](lead-qualifier/guide) | The same guide as a web page. Download it and open `index.html` |
+| [`lead-qualifier.workflow.json`](lead-qualifier/lead-qualifier.workflow.json) | The workflow to import into n8n |
+| [`docker-compose.yml`](lead-qualifier/docker-compose.yml) | Starts n8n on your PC |
+| [`copy-paste.txt`](lead-qualifier/copy-paste.txt) | Every command from the guide, ready to copy |
+| **`workflow-builder/`** | |
+| [`workflow-builder.json`](workflow-builder/workflow-builder.json) | The builder to import into n8n |
+| [`how-to-use.txt`](workflow-builder/how-to-use.txt) | How to set it up and use it |
+
+## Good to know
+
+- **Tested so far:** both workflows were tested in n8n with stand-ins for the outside services, such as the AI. The Windows setup and real account sign-ins have not been tested yet, so run the guide's test steps before you rely on it.
+- **Privacy:** Google may use text sent to its free AI to improve its products.
+- **Keep your keys private:** the files here are blank templates. Never upload a copy that has your own keys, tokens or addresses in it.
