@@ -43,6 +43,8 @@ You don't need a payment card. The workflows run only while your PC is on. With 
 | **`workflow-builder/`** | |
 | [`workflow-builder.json`](workflow-builder/workflow-builder.json) | The builder to import into n8n |
 | [`how-to-use.txt`](workflow-builder/how-to-use.txt) | How to set it up and use it |
+| **`handoff/`** | |
+| [`gemini-handoff.md`](handoff/gemini-handoff.md) | Project notes for continuing the work with another AI assistant |
 
 ## Good to know
 

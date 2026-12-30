@@ -24,7 +24,7 @@ figure{margin:20px 0}img{max-width:100%;display:block;border:1px solid var(--pl)
 <p>It also comes with a <a href="#part-8">workflow builder</a>. Say what you want in plain words, and it makes a new workflow and lists what you need to add or change.</p>
 <p>This guide is for small businesses and freelancers who get enquiries through a website. You need no coding and no n8n experience. <a href="#start">Start here</a>.</p>
 <div class="flow" role="img" aria-label="Flow of a lead through four stages, with an error path">
-<div><b>1 Ingestion</b><ol><li>Lead arrives at your web address</li><li>Check it<i>Broken: reply 400, stop</i></li><li>Look for the same email<i>Repeat: log it, stop</i></li></ol></div>
+<div><b>1 Ingestion</b><ol><li>Lead arrives at your web address</li><li>Check it<i>Broken: reply 400, stop</i></li><li>Look for the same email<i>Repeat: save it, tell you, stop</i></li></ol></div>
 <div><b>2 Enrich with AI</b><ol><li>Gemini scores it and drafts a reply<i>Fails: Gemma tries instead</i></li><li>Code checks the answer</li><li>Save the lead in your sheet</li></ol></div>
 <div class="ask"><b>3 You decide</b><ol><li>Score 60 or more: Telegram asks you<i>Waits up to 24 hours</i></li><li>Below 60: marked cold<i>Goes straight to the log</i></li><li>No usable answer: you get an alert</li></ol></div>
 <div><b>4 Output and audit</b><ol><li>Approved: save a Gmail draft</li><li>Declined or no answer: only mark it</li><li>Update the sheet, write the log</li></ol></div>
@@ -63,6 +63,7 @@ figure{margin:20px 0}img{max-width:100%;display:block;border:1px solid var(--pl)
 <h3>Why it is built this way</h3><ul>
 <li><b>The lead is saved before you are asked.</b> A missed approval never loses a lead.</li>
 <li><b>The AI never sees the name, email address or phone fields.</b> Google may use free-tier content, so only the company, source, email type and message are sent. The message can still contain personal details that the lead typed.</li>
+<li><b>A second message is never dropped.</b> If the same person writes again within 30 days, you get the new message in Telegram and it is saved in the sheet. You answer it yourself, because you may already be talking to them.</li>
 <li><b>Odd AI answers go to a person.</b> They are never treated as a score of zero.</li>
 <li><b>Sticky notes mark the five phases.</b> n8n’s Canvas Groups allow only one way in and one way out, and these phases branch.</li></ul>
 <h3>What was tested, and what was not</h3>
@@ -505,9 +506,9 @@ exit /b 1
         -120
       ],
       &quot;parameters&quot;: {
-        &quot;content&quot;: &quot;## 1_INGESTION\nReceives the lead, checks it, and skips people who already wrote in the last 30 days.\n**Start here:** open **Settings** and fill in your own values.&quot;,
+        &quot;content&quot;: &quot;## 1_INGESTION\nReceives the lead and checks it. If the same person wrote in the last 30 days, the new message is saved and sent to you, without AI.\n**Start here:** open **Settings** and fill in your own values.&quot;,
         &quot;height&quot;: 760,
-        &quot;width&quot;: 1960,
+        &quot;width&quot;: 2400,
         &quot;color&quot;: 4
       }
     },
@@ -517,7 +518,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
       &quot;typeVersion&quot;: 1,
       &quot;position&quot;: [
-        1920,
+        2360,
         -120
       ],
       &quot;parameters&quot;: {
@@ -533,7 +534,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
       &quot;typeVersion&quot;: 1,
       &quot;position&quot;: [
-        2720,
+        3160,
         -120
       ],
       &quot;parameters&quot;: {
@@ -549,7 +550,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.stickyNote&quot;,
       &quot;typeVersion&quot;: 1,
       &quot;position&quot;: [
-        3460,
+        3900,
         -120
       ],
       &quot;parameters&quot;: {
@@ -810,7 +811,7 @@ exit /b 1
       &quot;parameters&quot;: {
         &quot;mode&quot;: &quot;runOnceForAllItems&quot;,
         &quot;language&quot;: &quot;javaScript&quot;,
-        &quot;jsCode&quot;: &quot;// Compares the new lead with rows already in the sheet.\n// An empty sheet gives one empty item, so rows without an email are ignored.\nconst lead = $(&#x27;Clean And Check Lead&#x27;).first().json;\nconst days = Number($(&#x27;Settings&#x27;).first().json.repeat_days) || 30;\nconst cutoff = Date.now() - days * 24 * 60 * 60 * 1000;\n\nconst earlier = $input.all()\n  .map((item) =&gt; item.json)\n  .filter((row) =&gt; String(row?.email ?? &#x27;&#x27;).toLowerCase() === lead.email)\n  .filter((row) =&gt; new Date(row.received_at).getTime() &gt;= cutoff);\n\nreturn [{ json: { ...lead, is_repeat: earlier.length &gt; 0, earlier_lead_id: earlier[0]?.lead_id ?? &#x27;&#x27; } }];&quot;
+        &quot;jsCode&quot;: &quot;// Compares the new lead with rows already in the sheet.\n// An empty sheet gives one empty item, so rows without an email are ignored.\nconst lead = $(&#x27;Clean And Check Lead&#x27;).first().json;\nconst days = Number($(&#x27;Settings&#x27;).first().json.repeat_days) || 30;\nconst cutoff = Date.now() - days * 24 * 60 * 60 * 1000;\n\nconst earlier = $input.all()\n  .map((item) =&gt; item.json)\n  .filter((row) =&gt; String(row?.email ?? &#x27;&#x27;).toLowerCase() === lead.email)\n  // Repeat messages don&#x27;t count, so the 30 days run from the first message.\n  .filter((row) =&gt; row.status !== &#x27;REPEAT_LEAD&#x27;)\n  .filter((row) =&gt; new Date(row.received_at).getTime() &gt;= cutoff);\n\n// Telegram treats _ * ` [ as formatting, so put a backslash before them.\nconst tg = (value, max) =&gt; String(value ?? &#x27;&#x27;).slice(0, max).replace(/([_*`\\[])/g, &#x27;\\\\$1&#x27;);\n\nreturn [{ json: {\n  ...lead,\n  is_repeat: earlier.length &gt; 0,\n  earlier_lead_id: earlier[0]?.lead_id ?? &#x27;&#x27;,\n  tg: {\n    name: tg(lead.name || &#x27;No name&#x27;, 100),\n    email: tg(lead.email, 200),\n    company: tg(lead.company || &#x27;No company&#x27;, 150),\n    message: tg(lead.message, 1500),\n  },\n} }];&quot;
       }
     },
     {
@@ -848,12 +849,198 @@ exit /b 1
       }
     },
     {
+      &quot;id&quot;: &quot;48442436-6ab8-5000-8456-ed3728cb62a2&quot;,
+      &quot;name&quot;: &quot;Save Repeat Message&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.googleSheets&quot;,
+      &quot;typeVersion&quot;: 4.7,
+      &quot;position&quot;: [
+        1740,
+        420
+      ],
+      &quot;parameters&quot;: {
+        &quot;resource&quot;: &quot;sheet&quot;,
+        &quot;operation&quot;: &quot;append&quot;,
+        &quot;documentId&quot;: {
+          &quot;__rl&quot;: true,
+          &quot;mode&quot;: &quot;id&quot;,
+          &quot;value&quot;: &quot;={{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}&quot;
+        },
+        &quot;sheetName&quot;: {
+          &quot;__rl&quot;: true,
+          &quot;mode&quot;: &quot;name&quot;,
+          &quot;value&quot;: &quot;Leads&quot;
+        },
+        &quot;columns&quot;: {
+          &quot;mappingMode&quot;: &quot;defineBelow&quot;,
+          &quot;value&quot;: {
+            &quot;lead_id&quot;: &quot;={{ $json.lead_id }}&quot;,
+            &quot;received_at&quot;: &quot;={{ $json.received_at }}&quot;,
+            &quot;name&quot;: &quot;={{ $json.name }}&quot;,
+            &quot;email&quot;: &quot;={{ $json.email }}&quot;,
+            &quot;phone&quot;: &quot;={{ $json.phone }}&quot;,
+            &quot;company&quot;: &quot;={{ $json.company }}&quot;,
+            &quot;message&quot;: &quot;={{ $json.message }}&quot;,
+            &quot;source&quot;: &quot;={{ $json.source }}&quot;,
+            &quot;reason&quot;: &quot;={{ &#x27;Same person as &#x27; + $json.earlier_lead_id }}&quot;,
+            &quot;status&quot;: &quot;REPEAT_LEAD&quot;,
+            &quot;updated_at&quot;: &quot;={{ $now.toISO() }}&quot;
+          },
+          &quot;matchingColumns&quot;: [],
+          &quot;schema&quot;: [
+            {
+              &quot;id&quot;: &quot;lead_id&quot;,
+              &quot;displayName&quot;: &quot;lead_id&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            },
+            {
+              &quot;id&quot;: &quot;received_at&quot;,
+              &quot;displayName&quot;: &quot;received_at&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            },
+            {
+              &quot;id&quot;: &quot;name&quot;,
+              &quot;displayName&quot;: &quot;name&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            },
+            {
+              &quot;id&quot;: &quot;email&quot;,
+              &quot;displayName&quot;: &quot;email&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            },
+            {
+              &quot;id&quot;: &quot;phone&quot;,
+              &quot;displayName&quot;: &quot;phone&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            },
+            {
+              &quot;id&quot;: &quot;company&quot;,
+              &quot;displayName&quot;: &quot;company&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            },
+            {
+              &quot;id&quot;: &quot;message&quot;,
+              &quot;displayName&quot;: &quot;message&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            },
+            {
+              &quot;id&quot;: &quot;source&quot;,
+              &quot;displayName&quot;: &quot;source&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            },
+            {
+              &quot;id&quot;: &quot;reason&quot;,
+              &quot;displayName&quot;: &quot;reason&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            },
+            {
+              &quot;id&quot;: &quot;status&quot;,
+              &quot;displayName&quot;: &quot;status&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            },
+            {
+              &quot;id&quot;: &quot;updated_at&quot;,
+              &quot;displayName&quot;: &quot;updated_at&quot;,
+              &quot;required&quot;: false,
+              &quot;defaultMatch&quot;: false,
+              &quot;display&quot;: true,
+              &quot;type&quot;: &quot;string&quot;,
+              &quot;canBeUsedToMatch&quot;: true
+            }
+          ],
+          &quot;attemptToConvertTypes&quot;: false,
+          &quot;convertFieldsToString&quot;: false
+        },
+        &quot;options&quot;: {
+          &quot;cellFormat&quot;: &quot;RAW&quot;
+        }
+      },
+      &quot;credentials&quot;: {
+        &quot;googleSheetsOAuth2Api&quot;: {
+          &quot;id&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;Google Sheets account&quot;
+        }
+      },
+      &quot;retryOnFail&quot;: true,
+      &quot;maxTries&quot;: 3,
+      &quot;waitBetweenTries&quot;: 5000
+    },
+    {
+      &quot;id&quot;: &quot;7060dcb8-f43f-51d1-b014-800bc133f0f6&quot;,
+      &quot;name&quot;: &quot;Send Repeat Alert&quot;,
+      &quot;type&quot;: &quot;n8n-nodes-base.telegram&quot;,
+      &quot;typeVersion&quot;: 1.3,
+      &quot;position&quot;: [
+        1960,
+        420
+      ],
+      &quot;parameters&quot;: {
+        &quot;resource&quot;: &quot;message&quot;,
+        &quot;operation&quot;: &quot;sendMessage&quot;,
+        &quot;chatId&quot;: &quot;={{ $(&#x27;Settings&#x27;).first().json.telegram_chat_id }}&quot;,
+        &quot;text&quot;: &quot;=*Another message from someone who already wrote*\n{{ $(&#x27;Check For Repeat Lead&#x27;).first().json.tg.name }} · {{ $(&#x27;Check For Repeat Lead&#x27;).first().json.tg.company }}\n{{ $(&#x27;Check For Repeat Lead&#x27;).first().json.tg.email }}\n\n{{ $(&#x27;Check For Repeat Lead&#x27;).first().json.tg.message }}\n\nEarlier lead: {{ $(&#x27;Check For Repeat Lead&#x27;).first().json.earlier_lead_id }}. No AI reply was drafted, so please answer it yourself.&quot;,
+        &quot;additionalFields&quot;: {
+          &quot;appendAttribution&quot;: false
+        }
+      },
+      &quot;credentials&quot;: {
+        &quot;telegramApi&quot;: {
+          &quot;id&quot;: &quot;&quot;,
+          &quot;name&quot;: &quot;Telegram account&quot;
+        }
+      },
+      &quot;webhookId&quot;: &quot;042e56a6-bf3c-519c-a743-fe2144370b67&quot;,
+      &quot;onError&quot;: &quot;continueRegularOutput&quot;,
+      &quot;retryOnFail&quot;: true,
+      &quot;maxTries&quot;: 3,
+      &quot;waitBetweenTries&quot;: 5000
+    },
+    {
       &quot;id&quot;: &quot;f269b7c3-c10e-5e7f-8cfc-63de6c64ffd5&quot;,
       &quot;name&quot;: &quot;Log Repeat Lead&quot;,
       &quot;type&quot;: &quot;n8n-nodes-base.googleSheets&quot;,
       &quot;typeVersion&quot;: 4.7,
       &quot;position&quot;: [
-        1740,
+        2180,
         420
       ],
       &quot;parameters&quot;: {
@@ -873,9 +1060,9 @@ exit /b 1
           &quot;mappingMode&quot;: &quot;defineBelow&quot;,
           &quot;value&quot;: {
             &quot;time&quot;: &quot;={{ $now.toISO() }}&quot;,
-            &quot;lead_id&quot;: &quot;={{ $json.lead_id }}&quot;,
+            &quot;lead_id&quot;: &quot;={{ $(&#x27;Check For Repeat Lead&#x27;).first().json.lead_id }}&quot;,
             &quot;event&quot;: &quot;REPEAT_LEAD&quot;,
-            &quot;detail&quot;: &quot;={{ &#x27;Same email as &#x27; + $json.earlier_lead_id }}&quot;,
+            &quot;detail&quot;: &quot;={{ &#x27;Same person as &#x27; + $(&#x27;Check For Repeat Lead&#x27;).first().json.earlier_lead_id }}&quot;,
             &quot;execution_id&quot;: &quot;={{ $execution.id }}&quot;
           },
           &quot;matchingColumns&quot;: [],
@@ -949,7 +1136,7 @@ exit /b 1
       &quot;type&quot;: &quot;@n8n/n8n-nodes-langchain.chainLlm&quot;,
       &quot;typeVersion&quot;: 1.9,
       &quot;position&quot;: [
-        1980,
+        2420,
         200
       ],
       &quot;parameters&quot;: {
@@ -978,7 +1165,7 @@ exit /b 1
       &quot;type&quot;: &quot;@n8n/n8n-nodes-langchain.lmChatGoogleGemini&quot;,
       &quot;typeVersion&quot;: 1.2,
       &quot;position&quot;: [
-        1960,
+        2400,
         440
       ],
       &quot;parameters&quot;: {
@@ -1000,7 +1187,7 @@ exit /b 1
       &quot;type&quot;: &quot;@n8n/n8n-nodes-langchain.lmChatGoogleGemini&quot;,
       &quot;typeVersion&quot;: 1.2,
       &quot;position&quot;: [
-        2100,
+        2540,
         440
       ],
       &quot;parameters&quot;: {
@@ -1022,7 +1209,7 @@ exit /b 1
       &quot;type&quot;: &quot;@n8n/n8n-nodes-langchain.outputParserStructured&quot;,
       &quot;typeVersion&quot;: 1.3,
       &quot;position&quot;: [
-        2240,
+        2680,
         440
       ],
       &quot;parameters&quot;: {
@@ -1037,7 +1224,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.code&quot;,
       &quot;typeVersion&quot;: 2,
       &quot;position&quot;: [
-        2320,
+        2760,
         200
       ],
       &quot;parameters&quot;: {
@@ -1052,7 +1239,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.googleSheets&quot;,
       &quot;typeVersion&quot;: 4.7,
       &quot;position&quot;: [
-        2540,
+        2980,
         200
       ],
       &quot;parameters&quot;: {
@@ -1248,7 +1435,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.switch&quot;,
       &quot;typeVersion&quot;: 3.5,
       &quot;position&quot;: [
-        2800,
+        3240,
         184
       ],
       &quot;parameters&quot;: {
@@ -1317,7 +1504,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.telegram&quot;,
       &quot;typeVersion&quot;: 1.3,
       &quot;position&quot;: [
-        3040,
+        3480,
         60
       ],
       &quot;parameters&quot;: {
@@ -1364,7 +1551,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.if&quot;,
       &quot;typeVersion&quot;: 2.4,
       &quot;position&quot;: [
-        3260,
+        3700,
         60
       ],
       &quot;parameters&quot;: {
@@ -1398,7 +1585,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.gmail&quot;,
       &quot;typeVersion&quot;: 2.3,
       &quot;position&quot;: [
-        3520,
+        3960,
         -40
       ],
       &quot;parameters&quot;: {
@@ -1428,7 +1615,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.telegram&quot;,
       &quot;typeVersion&quot;: 1.3,
       &quot;position&quot;: [
-        3740,
+        4180,
         -40
       ],
       &quot;parameters&quot;: {
@@ -1458,7 +1645,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.set&quot;,
       &quot;typeVersion&quot;: 3.5,
       &quot;position&quot;: [
-        3960,
+        4400,
         -40
       ],
       &quot;parameters&quot;: {
@@ -1489,7 +1676,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.set&quot;,
       &quot;typeVersion&quot;: 3.5,
       &quot;position&quot;: [
-        3740,
+        4180,
         180
       ],
       &quot;parameters&quot;: {
@@ -1520,7 +1707,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.googleSheets&quot;,
       &quot;typeVersion&quot;: 4.7,
       &quot;position&quot;: [
-        4200,
+        4640,
         60
       ],
       &quot;parameters&quot;: {
@@ -1598,7 +1785,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.telegram&quot;,
       &quot;typeVersion&quot;: 1.3,
       &quot;position&quot;: [
-        3520,
+        3960,
         560
       ],
       &quot;parameters&quot;: {
@@ -1628,7 +1815,7 @@ exit /b 1
       &quot;type&quot;: &quot;n8n-nodes-base.googleSheets&quot;,
       &quot;typeVersion&quot;: 4.7,
       &quot;position&quot;: [
-        4440,
+        4880,
         300
       ],
       &quot;parameters&quot;: {
@@ -1886,7 +2073,7 @@ exit /b 1
         ],
         [
           {
-            &quot;node&quot;: &quot;Log Repeat Lead&quot;,
+            &quot;node&quot;: &quot;Save Repeat Message&quot;,
             &quot;type&quot;: &quot;main&quot;,
             &quot;index&quot;: 0
           }
@@ -2100,6 +2287,28 @@ exit /b 1
           }
         ]
       ]
+    },
+    &quot;Save Repeat Message&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Send Repeat Alert&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
+    },
+    &quot;Send Repeat Alert&quot;: {
+      &quot;main&quot;: [
+        [
+          {
+            &quot;node&quot;: &quot;Log Repeat Lead&quot;,
+            &quot;type&quot;: &quot;main&quot;,
+            &quot;index&quot;: 0
+          }
+        ]
+      ]
     }
   },
   &quot;settings&quot;: {
@@ -2166,8 +2375,8 @@ if (!/^[^\s@,;&lt;&gt;&quot;]+@[^\s@,;&lt;&gt;&quot;]+\.[^\s@,;&lt;&gt;&quot;]+$
 if (!lead.message) errors.push(&#x27;message is missing&#x27;);
 
 return [{ json: { ...lead, valid: errors.length === 0, errors } }];</code></pre></div><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
-  &quot;lead_id&quot;: &quot;LEAD-22&quot;,
-  &quot;received_at&quot;: &quot;2026-12-29T15:57:21.493Z&quot;,
+  &quot;lead_id&quot;: &quot;LEAD-58&quot;,
+  &quot;received_at&quot;: &quot;2026-12-30T10:07:50.770Z&quot;,
   &quot;name&quot;: &quot;Asha Rao&quot;,
   &quot;email&quot;: &quot;asha@raobakery.example&quot;,
   &quot;phone&quot;: &quot;+1 555 0100&quot;,
@@ -2179,8 +2388,8 @@ return [{ json: { ...lead, valid: errors.length === 0, errors } }];</code></pre>
   &quot;errors&quot;: []
 }</code></pre></div></div></details>
 <details id="node-4"><summary><b>4. Is Lead Valid?</b><span>If, version 2.4</span></summary><div><p>A fork in the road. Good leads leave by <b>true</b>, broken ones by <b>false</b>.</p><p><b>Add it:</b> press <b>+</b>, search <b>If</b>, pick <b>If</b>, then rename it to <b>Is Lead Valid?</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Condition</td><td><code>{{ $json.valid }}  →  Boolean: is true</code><small>Maps valid from the node just before.</small></td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
-  &quot;lead_id&quot;: &quot;LEAD-22&quot;,
-  &quot;received_at&quot;: &quot;2026-12-29T15:57:21.493Z&quot;,
+  &quot;lead_id&quot;: &quot;LEAD-58&quot;,
+  &quot;received_at&quot;: &quot;2026-12-30T10:07:50.770Z&quot;,
   &quot;name&quot;: &quot;Asha Rao&quot;,
   &quot;email&quot;: &quot;asha@raobakery.example&quot;,
   &quot;phone&quot;: &quot;+1 555 0100&quot;,
@@ -2192,8 +2401,8 @@ return [{ json: { ...lead, valid: errors.length === 0, errors } }];</code></pre>
   &quot;errors&quot;: []
 }</code></pre></div></div></details>
 <details id="node-5"><summary><b>5. Reply 202 Accepted</b><span>Respond to Webhook, version 1.5</span></summary><div><p>Tells the sender “got it” at once, so a website form does not hang while the AI thinks. Connect it to <b>true</b>.</p><p><b>Add it:</b> press <b>+</b>, search <b>Respond to Webhook</b>, pick <b>Respond to Webhook</b>, then rename it to <b>Reply 202 Accepted</b>.</p><ul><li><b>Response Code</b> is under <b>Add option</b>.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Respond With</td><td>JSON</td></tr><tr><td>Response Body</td><td><code>{{ JSON.stringify({ status: &#x27;accepted&#x27;, lead_id: $json.lead_id }) }}</code><small>Maps lead_id from the node just before.</small></td></tr><tr><td>Response Code</td><td>202</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
-  &quot;lead_id&quot;: &quot;LEAD-22&quot;,
-  &quot;received_at&quot;: &quot;2026-12-29T15:57:21.493Z&quot;,
+  &quot;lead_id&quot;: &quot;LEAD-58&quot;,
+  &quot;received_at&quot;: &quot;2026-12-30T10:07:50.770Z&quot;,
   &quot;name&quot;: &quot;Asha Rao&quot;,
   &quot;email&quot;: &quot;asha@raobakery.example&quot;,
   &quot;phone&quot;: &quot;+1 555 0100&quot;,
@@ -2205,8 +2414,8 @@ return [{ json: { ...lead, valid: errors.length === 0, errors } }];</code></pre>
   &quot;errors&quot;: []
 }</code></pre></div></div></details>
 <details id="node-6"><summary><b>6. Reply 400 Bad Request</b><span>Respond to Webhook, version 1.5</span></summary><div><p>Tells the sender what is wrong. The run ends here. Connect it to <b>false</b>.</p><p><b>Add it:</b> press <b>+</b>, search <b>Respond to Webhook</b>, pick <b>Respond to Webhook</b>, then rename it to <b>Reply 400 Bad Request</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Respond With</td><td>JSON</td></tr><tr><td>Response Body</td><td><code>{{ JSON.stringify({ status: &#x27;rejected&#x27;, errors: $json.errors }) }}</code><small>Maps errors from the node just before.</small></td></tr><tr><td>Response Code</td><td>400</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
-  &quot;lead_id&quot;: &quot;LEAD-21&quot;,
-  &quot;received_at&quot;: &quot;2026-12-29T15:57:21.365Z&quot;,
+  &quot;lead_id&quot;: &quot;LEAD-57&quot;,
+  &quot;received_at&quot;: &quot;2026-12-30T10:07:50.680Z&quot;,
   &quot;name&quot;: &quot;Test&quot;,
   &quot;email&quot;: &quot;not-an-email&quot;,
   &quot;phone&quot;: &quot;&quot;,
@@ -2221,7 +2430,7 @@ return [{ json: { ...lead, valid: errors.length === 0, errors } }];</code></pre>
   ]
 }</code></pre></div></div></details>
 <details id="node-7"><summary><b>7. Find Earlier Leads</b><span>Get row(s) in sheet, version 4.7</span></summary><div><p>Looks in your sheet for rows with the same email.</p><p><b>Add it:</b> press <b>+</b>, search <b>Google Sheets</b>, pick <b>Get row(s) in sheet</b>, then rename it to <b>Find Earlier Leads</b>.</p><ul><li>Open the node’s <b>Settings</b> tab and switch on <b>Always Output Data</b>. Without it, a first-time lead finds 0 rows and the run stops silently.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Sheets account</td></tr><tr><td>Resource</td><td>Sheet Within Document</td></tr><tr><td>Operation</td><td>Get Row(s)</td></tr><tr><td>Document (By ID)</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}</code><small>Maps your google_sheet_id from the Settings node.</small></td></tr><tr><td>Sheet (By Name)</td><td>Leads</td></tr><tr><td>Filters: Column</td><td>email</td></tr><tr><td>Filters: Value</td><td><code>{{ $(&#x27;Clean And Check Lead&#x27;).first().json.email }}</code><small>Maps email of the cleaned lead.</small></td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms; Always Output Data: On</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{}</code></pre></div></div></details>
-<details id="node-8"><summary><b>8. Check For Repeat Lead</b><span>Code in JavaScript, version 2</span></summary><div><p>Decides whether an earlier row is recent enough to count as a repeat. It also brings the clean lead back, because the previous node only returned sheet rows.</p><p><b>Add it:</b> press <b>+</b>, search <b>Code</b>, pick <b>Code in JavaScript</b>, then rename it to <b>Check For Repeat Lead</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Mode</td><td>Run Once for All Items</td></tr><tr><td>Language</td><td>JavaScript</td></tr></tbody></table><h5>Code</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>// Compares the new lead with rows already in the sheet.
+<details id="node-8"><summary><b>8. Check For Repeat Lead</b><span>Code in JavaScript, version 2</span></summary><div><p>Decides whether an earlier row is recent enough to count as a repeat. It also brings the clean lead back, because the previous node only returned sheet rows. Earlier repeat messages don’t count, so the 30 days run from the first message.</p><p><b>Add it:</b> press <b>+</b>, search <b>Code</b>, pick <b>Code in JavaScript</b>, then rename it to <b>Check For Repeat Lead</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Mode</td><td>Run Once for All Items</td></tr><tr><td>Language</td><td>JavaScript</td></tr></tbody></table><h5>Code</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>// Compares the new lead with rows already in the sheet.
 // An empty sheet gives one empty item, so rows without an email are ignored.
 const lead = $(&#x27;Clean And Check Lead&#x27;).first().json;
 const days = Number($(&#x27;Settings&#x27;).first().json.repeat_days) || 30;
@@ -2230,11 +2439,26 @@ const cutoff = Date.now() - days * 24 * 60 * 60 * 1000;
 const earlier = $input.all()
   .map((item) =&gt; item.json)
   .filter((row) =&gt; String(row?.email ?? &#x27;&#x27;).toLowerCase() === lead.email)
+  // Repeat messages don&#x27;t count, so the 30 days run from the first message.
+  .filter((row) =&gt; row.status !== &#x27;REPEAT_LEAD&#x27;)
   .filter((row) =&gt; new Date(row.received_at).getTime() &gt;= cutoff);
 
-return [{ json: { ...lead, is_repeat: earlier.length &gt; 0, earlier_lead_id: earlier[0]?.lead_id ?? &#x27;&#x27; } }];</code></pre></div><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
-  &quot;lead_id&quot;: &quot;LEAD-22&quot;,
-  &quot;received_at&quot;: &quot;2026-12-29T15:57:21.493Z&quot;,
+// Telegram treats _ * ` [ as formatting, so put a backslash before them.
+const tg = (value, max) =&gt; String(value ?? &#x27;&#x27;).slice(0, max).replace(/([_*`\[])/g, &#x27;\\$1&#x27;);
+
+return [{ json: {
+  ...lead,
+  is_repeat: earlier.length &gt; 0,
+  earlier_lead_id: earlier[0]?.lead_id ?? &#x27;&#x27;,
+  tg: {
+    name: tg(lead.name || &#x27;No name&#x27;, 100),
+    email: tg(lead.email, 200),
+    company: tg(lead.company || &#x27;No company&#x27;, 150),
+    message: tg(lead.message, 1500),
+  },
+} }];</code></pre></div><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+  &quot;lead_id&quot;: &quot;LEAD-58&quot;,
+  &quot;received_at&quot;: &quot;2026-12-30T10:07:50.770Z&quot;,
   &quot;name&quot;: &quot;Asha Rao&quot;,
   &quot;email&quot;: &quot;asha@raobakery.example&quot;,
   &quot;phone&quot;: &quot;+1 555 0100&quot;,
@@ -2245,11 +2469,17 @@ return [{ json: { ...lead, is_repeat: earlier.length &gt; 0, earlier_lead_id: ea
   &quot;valid&quot;: true,
   &quot;errors&quot;: [],
   &quot;is_repeat&quot;: false,
-  &quot;earlier_lead_id&quot;: &quot;&quot;
+  &quot;earlier_lead_id&quot;: &quot;&quot;,
+  &quot;tg&quot;: {
+    &quot;name&quot;: &quot;Asha Rao&quot;,
+    &quot;email&quot;: &quot;asha@raobakery.example&quot;,
+    &quot;company&quot;: &quot;Rao Bakery&quot;,
+    &quot;message&quot;: &quot;We need our website rebuilt with online ordering before the end of March. Budget is around 5,000.&quot;
+  }
 }</code></pre></div></div></details>
 <details id="node-9"><summary><b>9. Is New Lead?</b><span>If, version 2.4</span></summary><div><p>New leads leave by <b>true</b>. Repeats leave by <b>false</b>.</p><p><b>Add it:</b> press <b>+</b>, search <b>If</b>, pick <b>If</b>, then rename it to <b>Is New Lead?</b>.</p><ul><li>Set the condition to Boolean, <b>is false</b>: “is_repeat is false” means new.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Condition</td><td><code>{{ $json.is_repeat }}  →  Boolean: is false</code><small>Maps is_repeat from the node just before.</small></td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
-  &quot;lead_id&quot;: &quot;LEAD-22&quot;,
-  &quot;received_at&quot;: &quot;2026-12-29T15:57:21.493Z&quot;,
+  &quot;lead_id&quot;: &quot;LEAD-58&quot;,
+  &quot;received_at&quot;: &quot;2026-12-30T10:07:50.770Z&quot;,
   &quot;name&quot;: &quot;Asha Rao&quot;,
   &quot;email&quot;: &quot;asha@raobakery.example&quot;,
   &quot;phone&quot;: &quot;+1 555 0100&quot;,
@@ -2260,17 +2490,53 @@ return [{ json: { ...lead, is_repeat: earlier.length &gt; 0, earlier_lead_id: ea
   &quot;valid&quot;: true,
   &quot;errors&quot;: [],
   &quot;is_repeat&quot;: false,
-  &quot;earlier_lead_id&quot;: &quot;&quot;
+  &quot;earlier_lead_id&quot;: &quot;&quot;,
+  &quot;tg&quot;: {
+    &quot;name&quot;: &quot;Asha Rao&quot;,
+    &quot;email&quot;: &quot;asha@raobakery.example&quot;,
+    &quot;company&quot;: &quot;Rao Bakery&quot;,
+    &quot;message&quot;: &quot;We need our website rebuilt with online ordering before the end of March. Budget is around 5,000.&quot;
+  }
 }</code></pre></div></div></details>
-<details id="node-10"><summary><b>10. Log Repeat Lead</b><span>Append row in sheet, version 4.7</span></summary><div><p>Writes one line in the Audit tab and ends the run. No AI call is spent on a repeat. Connect it to <b>false</b>.</p><p><b>Add it:</b> press <b>+</b>, search <b>Google Sheets</b>, pick <b>Append row in sheet</b>, then rename it to <b>Log Repeat Lead</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Sheets account</td></tr><tr><td>Resource</td><td>Sheet Within Document</td></tr><tr><td>Operation</td><td>Append Row</td></tr><tr><td>Document (By ID)</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}</code><small>Maps your google_sheet_id from the Settings node.</small></td></tr><tr><td>Sheet (By Name)</td><td>Audit</td></tr><tr><td>Mapping Column Mode</td><td>Map Each Column Manually</td></tr><tr><td>Values: time</td><td><code>{{ $now.toISO() }}</code><small>Maps the current date and time.</small></td></tr><tr><td>Values: lead_id</td><td><code>{{ $json.lead_id }}</code><small>Maps lead_id from the node just before.</small></td></tr><tr><td>Values: event</td><td>REPEAT_LEAD</td></tr><tr><td>Values: detail</td><td><code>{{ &#x27;Same email as &#x27; + $json.earlier_lead_id }}</code><small>Maps earlier_lead_id from the node just before.</small></td></tr><tr><td>Values: execution_id</td><td><code>{{ $execution.id }}</code><small>Maps the number of this run, to find it under Executions.</small></td></tr><tr><td>Cell Format</td><td>Let n8n format</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
-  &quot;time&quot;: &quot;2026-12-29T15:57:22.766+00:00&quot;,
-  &quot;lead_id&quot;: &quot;LEAD-23&quot;,
+<details id="node-10"><summary><b>10. Save Repeat Message</b><span>Append row in sheet, version 4.7</span></summary><div><p>Saves the new message in the Leads tab with the status REPEAT_LEAD, so nothing the person wrote is lost. No AI call is spent on a repeat. Connect it to <b>false</b>.</p><p><b>Add it:</b> press <b>+</b>, search <b>Google Sheets</b>, pick <b>Append row in sheet</b>, then rename it to <b>Save Repeat Message</b>.</p><ul><li><b>Cell Format</b> is under <b>Add option</b>.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Sheets account</td></tr><tr><td>Resource</td><td>Sheet Within Document</td></tr><tr><td>Operation</td><td>Append Row</td></tr><tr><td>Document (By ID)</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}</code><small>Maps your google_sheet_id from the Settings node.</small></td></tr><tr><td>Sheet (By Name)</td><td>Leads</td></tr><tr><td>Mapping Column Mode</td><td>Map Each Column Manually</td></tr><tr><td>Values: lead_id</td><td><code>{{ $json.lead_id }}</code><small>Maps lead_id from the node just before.</small></td></tr><tr><td>Values: received_at</td><td><code>{{ $json.received_at }}</code><small>Maps received_at from the node just before.</small></td></tr><tr><td>Values: name</td><td><code>{{ $json.name }}</code><small>Maps name from the node just before.</small></td></tr><tr><td>Values: email</td><td><code>{{ $json.email }}</code><small>Maps email from the node just before.</small></td></tr><tr><td>Values: phone</td><td><code>{{ $json.phone }}</code><small>Maps phone from the node just before.</small></td></tr><tr><td>Values: company</td><td><code>{{ $json.company }}</code><small>Maps company from the node just before.</small></td></tr><tr><td>Values: message</td><td><code>{{ $json.message }}</code><small>Maps message from the node just before.</small></td></tr><tr><td>Values: source</td><td><code>{{ $json.source }}</code><small>Maps source from the node just before.</small></td></tr><tr><td>Values: reason</td><td><code>{{ &#x27;Same person as &#x27; + $json.earlier_lead_id }}</code><small>Maps earlier_lead_id from the node just before.</small></td></tr><tr><td>Values: status</td><td>REPEAT_LEAD</td></tr><tr><td>Values: updated_at</td><td><code>{{ $now.toISO() }}</code><small>Maps the current date and time.</small></td></tr><tr><td>Cell Format</td><td>Let n8n format</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+  &quot;lead_id&quot;: &quot;LEAD-59&quot;,
+  &quot;received_at&quot;: &quot;2026-12-30T10:07:52.403Z&quot;,
+  &quot;name&quot;: &quot;Asha Rao&quot;,
+  &quot;email&quot;: &quot;asha@raobakery.example&quot;,
+  &quot;phone&quot;: &quot;+1 555 0100&quot;,
+  &quot;company&quot;: &quot;Rao Bakery&quot;,
+  &quot;message&quot;: &quot;We need our website rebuilt with online ordering before the end of March. Budget is around 5,000.&quot;,
+  &quot;source&quot;: &quot;contact-form&quot;,
+  &quot;reason&quot;: &quot;Same person as LEAD-58&quot;,
+  &quot;status&quot;: &quot;REPEAT_LEAD&quot;,
+  &quot;updated_at&quot;: &quot;2026-12-30T10:07:52.449+00:00&quot;
+}</code></pre></div></div></details>
+<details id="node-11"><summary><b>11. Send Repeat Alert</b><span>Send a text message, version 1.3</span></summary><div><p>Sends you the new message, so you can answer it yourself. If Telegram is down, the run carries on.</p><p><b>Add it:</b> press <b>+</b>, search <b>Telegram</b>, pick <b>Send a text message</b>, then rename it to <b>Send Repeat Alert</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Telegram account</td></tr><tr><td>Resource</td><td>Message</td></tr><tr><td>Operation</td><td>Send Message</td></tr><tr><td>Chat ID</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.telegram_chat_id }}</code><small>Maps your telegram_chat_id from the Settings node.</small></td></tr><tr><td>Text</td><td><code>*Another message from someone who already wrote*
+{{ $(&#x27;Check For Repeat Lead&#x27;).first().json.tg.name }} · {{ $(&#x27;Check For Repeat Lead&#x27;).first().json.tg.company }}
+{{ $(&#x27;Check For Repeat Lead&#x27;).first().json.tg.email }}
+
+{{ $(&#x27;Check For Repeat Lead&#x27;).first().json.tg.message }}
+
+Earlier lead: {{ $(&#x27;Check For Repeat Lead&#x27;).first().json.earlier_lead_id }}. No AI reply was drafted, so please answer it yourself.</code><small>Maps the lead’s name, made safe for Telegram; the lead’s company, made safe for Telegram; the lead’s email, made safe for Telegram; and more in the same way.</small></td></tr><tr><td>Additional Fields: Append n8n Attribution</td><td>Off</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms; On Error: Continue</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+  &quot;ok&quot;: true,
+  &quot;result&quot;: {
+    &quot;message_id&quot;: 5,
+    &quot;chat&quot;: {
+      &quot;id&quot;: 111,
+      &quot;type&quot;: &quot;private&quot;
+    },
+    &quot;text&quot;: &quot;*Another message from someone who already wrote*\nAsha Rao · Rao Bakery\nasha@raobakery.example\n\nWe need our website rebuilt with online ordering before…&quot;
+  }
+}</code></pre></div></div></details>
+<details id="node-12"><summary><b>12. Log Repeat Lead</b><span>Append row in sheet, version 4.7</span></summary><div><p>Writes one line in the Audit tab and ends the run.</p><p><b>Add it:</b> press <b>+</b>, search <b>Google Sheets</b>, pick <b>Append row in sheet</b>, then rename it to <b>Log Repeat Lead</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Sheets account</td></tr><tr><td>Resource</td><td>Sheet Within Document</td></tr><tr><td>Operation</td><td>Append Row</td></tr><tr><td>Document (By ID)</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}</code><small>Maps your google_sheet_id from the Settings node.</small></td></tr><tr><td>Sheet (By Name)</td><td>Audit</td></tr><tr><td>Mapping Column Mode</td><td>Map Each Column Manually</td></tr><tr><td>Values: time</td><td><code>{{ $now.toISO() }}</code><small>Maps the current date and time.</small></td></tr><tr><td>Values: lead_id</td><td><code>{{ $(&#x27;Check For Repeat Lead&#x27;).first().json.lead_id }}</code><small>Maps lead_id from the repeat check.</small></td></tr><tr><td>Values: event</td><td>REPEAT_LEAD</td></tr><tr><td>Values: detail</td><td><code>{{ &#x27;Same person as &#x27; + $(&#x27;Check For Repeat Lead&#x27;).first().json.earlier_lead_id }}</code><small>Maps earlier_lead_id from the repeat check.</small></td></tr><tr><td>Values: execution_id</td><td><code>{{ $execution.id }}</code><small>Maps the number of this run, to find it under Executions.</small></td></tr><tr><td>Cell Format</td><td>Let n8n format</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+  &quot;time&quot;: &quot;2026-12-30T10:07:52.482+00:00&quot;,
+  &quot;lead_id&quot;: &quot;LEAD-59&quot;,
   &quot;event&quot;: &quot;REPEAT_LEAD&quot;,
-  &quot;detail&quot;: &quot;Same email as LEAD-22&quot;,
-  &quot;execution_id&quot;: &quot;23&quot;
+  &quot;detail&quot;: &quot;Same person as LEAD-58&quot;,
+  &quot;execution_id&quot;: &quot;59&quot;
 }</code></pre></div></div></details>
 <h3 class="stage">2 Enrich with AI</h3>
-<details id="node-11"><summary><b>11. Qualify Lead With AI</b><span>Basic LLM Chain, version 1.9</span></summary><div><p>Sends the lead to the AI and gets a score, a reason and a draft reply back. This is a chain and not an AI Agent, because the AI has no tools to use here. That makes it cheaper and more predictable.</p><p><b>Add it:</b> press <b>+</b>, search <b>Basic LLM Chain</b>, pick <b>Basic LLM Chain</b>, then rename it to <b>Qualify Lead With AI</b>.</p><ul><li>Switch on <b>Require Specific Output Format</b> and <b>Enable Fallback Model</b>. Three connection points appear under the node.</li><li>Under <b>Chat Messages</b>, add a prompt of type <b>System</b>.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Source for Prompt (User Message)</td><td>Define below</td></tr><tr><td>Require Specific Output Format</td><td>On</td></tr><tr><td>Enable Fallback Model</td><td>On</td></tr><tr><td>Prompt (User Message)</td><td><code>Score this lead and write the reply.
+<details id="node-13"><summary><b>13. Qualify Lead With AI</b><span>Basic LLM Chain, version 1.9</span></summary><div><p>Sends the lead to the AI and gets a score, a reason and a draft reply back. This is a chain and not an AI Agent, because the AI has no tools to use here. That makes it cheaper and more predictable.</p><p><b>Add it:</b> press <b>+</b>, search <b>Basic LLM Chain</b>, pick <b>Basic LLM Chain</b>, then rename it to <b>Qualify Lead With AI</b>.</p><ul><li>Switch on <b>Require Specific Output Format</b> and <b>Enable Fallback Model</b>. Three connection points appear under the node.</li><li>Under <b>Chat Messages</b>, add a prompt of type <b>System</b>.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Source for Prompt (User Message)</td><td>Define below</td></tr><tr><td>Require Specific Output Format</td><td>On</td></tr><tr><td>Enable Fallback Model</td><td>On</td></tr><tr><td>Prompt (User Message)</td><td><code>Score this lead and write the reply.
 
 Company: {{ $json.company || &#x27;not given&#x27; }}
 Email type: {{ $json.email_type }}
@@ -2303,7 +2569,7 @@ Rules:
     &quot;email_body&quot;: &quot;Thanks for getting in touch about rebuilding your site before the end of March. Online ordering is something we set up often for food businesses, and …&quot;
   }
 }</code></pre></div></div></details>
-<details id="node-12"><summary><b>12. Gemini Flash-Lite</b><span>Google Gemini Chat Model, version 1.2</span></summary><div><p>The main AI model.</p><p><b>Add it:</b> press <b>+</b> under <b>Qualify Lead With AI</b> at <b>Model</b>, search <b>Google Gemini Chat Model</b>, pick <b>Google Gemini Chat Model</b>, then rename it to <b>Gemini Flash-Lite</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Gemini(PaLM) Api account</td></tr><tr><td>Model</td><td>models/gemini-3.5-flash-lite</td></tr><tr><td>Maximum Number of Tokens</td><td>4096</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+<details id="node-14"><summary><b>14. Gemini Flash-Lite</b><span>Google Gemini Chat Model, version 1.2</span></summary><div><p>The main AI model.</p><p><b>Add it:</b> press <b>+</b> under <b>Qualify Lead With AI</b> at <b>Model</b>, search <b>Google Gemini Chat Model</b>, pick <b>Google Gemini Chat Model</b>, then rename it to <b>Gemini Flash-Lite</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Gemini(PaLM) Api account</td></tr><tr><td>Model</td><td>models/gemini-3.5-flash-lite</td></tr><tr><td>Maximum Number of Tokens</td><td>4096</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
   &quot;response&quot;: {
     &quot;generations&quot;: [
       [
@@ -2323,8 +2589,8 @@ Rules:
     &quot;totalTokens&quot;: 20
   }
 }</code></pre></div></div></details>
-<details id="node-13"><summary><b>13. Gemma Backup Model</b><span>Google Gemini Chat Model, version 1.2</span></summary><div><p>A second free model on the same key. n8n uses it when the first one fails or runs out of quota.</p><p><b>Add it:</b> press <b>+</b> under <b>Qualify Lead With AI</b> at <b>Fallback Model</b>, search <b>Google Gemini Chat Model</b>, pick <b>Google Gemini Chat Model</b>, then rename it to <b>Gemma Backup Model</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Gemini(PaLM) Api account</td></tr><tr><td>Model</td><td>models/gemma-4-31b-it</td></tr><tr><td>Maximum Number of Tokens</td><td>4096</td></tr></tbody></table><p>This node stays idle while the main model works, so it shows no output in a normal run.</p></div></details>
-<details id="node-14"><summary><b>14. Answer Format</b><span>Structured Output Parser, version 1.3</span></summary><div><p>Forces the AI to answer in fixed fields, so the next node can read it.</p><p><b>Add it:</b> press <b>+</b> under <b>Qualify Lead With AI</b> at <b>Output Parser</b>, search <b>Structured Output Parser</b>, pick <b>Structured Output Parser</b>, then rename it to <b>Answer Format</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Schema Type</td><td>Define using JSON Schema</td></tr><tr><td>Auto-Fix Format</td><td>Off</td></tr></tbody></table><h5>Input Schema</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+<details id="node-15"><summary><b>15. Gemma Backup Model</b><span>Google Gemini Chat Model, version 1.2</span></summary><div><p>A second free model on the same key. n8n uses it when the first one fails or runs out of quota.</p><p><b>Add it:</b> press <b>+</b> under <b>Qualify Lead With AI</b> at <b>Fallback Model</b>, search <b>Google Gemini Chat Model</b>, pick <b>Google Gemini Chat Model</b>, then rename it to <b>Gemma Backup Model</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Gemini(PaLM) Api account</td></tr><tr><td>Model</td><td>models/gemma-4-31b-it</td></tr><tr><td>Maximum Number of Tokens</td><td>4096</td></tr></tbody></table><p>This node stays idle while the main model works, so it shows no output in a normal run.</p></div></details>
+<details id="node-16"><summary><b>16. Answer Format</b><span>Structured Output Parser, version 1.3</span></summary><div><p>Forces the AI to answer in fixed fields, so the next node can read it.</p><p><b>Add it:</b> press <b>+</b> under <b>Qualify Lead With AI</b> at <b>Output Parser</b>, search <b>Structured Output Parser</b>, pick <b>Structured Output Parser</b>, then rename it to <b>Answer Format</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Schema Type</td><td>Define using JSON Schema</td></tr><tr><td>Auto-Fix Format</td><td>Off</td></tr></tbody></table><h5>Input Schema</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
   &quot;type&quot;: &quot;object&quot;,
   &quot;properties&quot;: {
     &quot;score&quot;: {
@@ -2363,7 +2629,7 @@ Rules:
     }
   }
 }</code></pre></div></div></details>
-<details id="node-15"><summary><b>15. Check AI Answer</b><span>Code in JavaScript, version 2</span></summary><div><p>Checks the AI’s answer and picks the status in code. If the answer is missing or odd, the lead goes to you for review. It also adds the greeting and signature.</p><p><b>Add it:</b> press <b>+</b>, search <b>Code</b>, pick <b>Code in JavaScript</b>, then rename it to <b>Check AI Answer</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Mode</td><td>Run Once for All Items</td></tr><tr><td>Language</td><td>JavaScript</td></tr></tbody></table><h5>Code</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>// Never trust the AI blindly: check its answer, then decide the route in code.
+<details id="node-17"><summary><b>17. Check AI Answer</b><span>Code in JavaScript, version 2</span></summary><div><p>Checks the AI’s answer and picks the status in code. If the answer is missing or odd, the lead goes to you for review. It also adds the greeting and signature.</p><p><b>Add it:</b> press <b>+</b>, search <b>Code</b>, pick <b>Code in JavaScript</b>, then rename it to <b>Check AI Answer</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Mode</td><td>Run Once for All Items</td></tr><tr><td>Language</td><td>JavaScript</td></tr></tbody></table><h5>Code</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>// Never trust the AI blindly: check its answer, then decide the route in code.
 const lead = $(&#x27;Check For Repeat Lead&#x27;).first().json;
 const cfg = $(&#x27;Settings&#x27;).first().json;
 const answer = $input.first()?.json?.output ?? {};
@@ -2401,8 +2667,8 @@ return [{ json: {
     draft: tg(email_body, 1800),
   },
 } }];</code></pre></div><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
-  &quot;lead_id&quot;: &quot;LEAD-22&quot;,
-  &quot;received_at&quot;: &quot;2026-12-29T15:57:21.493Z&quot;,
+  &quot;lead_id&quot;: &quot;LEAD-58&quot;,
+  &quot;received_at&quot;: &quot;2026-12-30T10:07:50.770Z&quot;,
   &quot;name&quot;: &quot;Asha Rao&quot;,
   &quot;email&quot;: &quot;asha@raobakery.example&quot;,
   &quot;phone&quot;: &quot;+1 555 0100&quot;,
@@ -2414,12 +2680,6 @@ return [{ json: {
   &quot;errors&quot;: [],
   &quot;is_repeat&quot;: false,
   &quot;earlier_lead_id&quot;: &quot;&quot;,
-  &quot;status&quot;: &quot;WAITING_APPROVAL&quot;,
-  &quot;score&quot;: 88,
-  &quot;reason&quot;: &quot;Clear need for a rebuild, with a budget and a deadline.&quot;,
-  &quot;summary&quot;: &quot;Bakery wants its website rebuilt with online ordering by the end of March.&quot;,
-  &quot;email_subject&quot;: &quot;Your website rebuild with online ordering&quot;,
-  &quot;email_body&quot;: &quot;Hi Asha Rao,\n\nThanks for getting in touch about rebuilding your site before the end of March. Online ordering is something we set up often for food bu…&quot;,
   &quot;tg&quot;: {
     &quot;name&quot;: &quot;Asha Rao&quot;,
     &quot;email&quot;: &quot;asha@raobakery.example&quot;,
@@ -2428,11 +2688,17 @@ return [{ json: {
     &quot;reason&quot;: &quot;Clear need for a rebuild, with a budget and a deadline.&quot;,
     &quot;subject&quot;: &quot;Your website rebuild with online ordering&quot;,
     &quot;draft&quot;: &quot;Hi Asha Rao,\n\nThanks for getting in touch about rebuilding your site before the end of March. Online ordering is something we set up often for food bu…&quot;
-  }
+  },
+  &quot;status&quot;: &quot;WAITING_APPROVAL&quot;,
+  &quot;score&quot;: 88,
+  &quot;reason&quot;: &quot;Clear need for a rebuild, with a budget and a deadline.&quot;,
+  &quot;summary&quot;: &quot;Bakery wants its website rebuilt with online ordering by the end of March.&quot;,
+  &quot;email_subject&quot;: &quot;Your website rebuild with online ordering&quot;,
+  &quot;email_body&quot;: &quot;Hi Asha Rao,\n\nThanks for getting in touch about rebuilding your site before the end of March. Online ordering is something we set up often for food bu…&quot;
 }</code></pre></div></div></details>
-<details id="node-16"><summary><b>16. Save Lead</b><span>Append row in sheet, version 4.7</span></summary><div><p>Saves the lead before anyone is asked, so nothing is lost if the approval never comes.</p><p><b>Add it:</b> press <b>+</b>, search <b>Google Sheets</b>, pick <b>Append row in sheet</b>, then rename it to <b>Save Lead</b>.</p><ul><li><b>Cell Format</b> is under <b>Add option</b>. The value shown stores exactly what was sent, so a stranger can’t slip a live formula into your sheet.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Sheets account</td></tr><tr><td>Resource</td><td>Sheet Within Document</td></tr><tr><td>Operation</td><td>Append Row</td></tr><tr><td>Document (By ID)</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}</code><small>Maps your google_sheet_id from the Settings node.</small></td></tr><tr><td>Sheet (By Name)</td><td>Leads</td></tr><tr><td>Mapping Column Mode</td><td>Map Each Column Manually</td></tr><tr><td>Values: lead_id</td><td><code>{{ $json.lead_id }}</code><small>Maps lead_id from the node just before.</small></td></tr><tr><td>Values: received_at</td><td><code>{{ $json.received_at }}</code><small>Maps received_at from the node just before.</small></td></tr><tr><td>Values: name</td><td><code>{{ $json.name }}</code><small>Maps name from the node just before.</small></td></tr><tr><td>Values: email</td><td><code>{{ $json.email }}</code><small>Maps email from the node just before.</small></td></tr><tr><td>Values: phone</td><td><code>{{ $json.phone }}</code><small>Maps phone from the node just before.</small></td></tr><tr><td>Values: company</td><td><code>{{ $json.company }}</code><small>Maps company from the node just before.</small></td></tr><tr><td>Values: message</td><td><code>{{ $json.message }}</code><small>Maps message from the node just before.</small></td></tr><tr><td>Values: source</td><td><code>{{ $json.source }}</code><small>Maps source from the node just before.</small></td></tr><tr><td>Values: score</td><td><code>{{ $json.score }}</code><small>Maps score from the node just before.</small></td></tr><tr><td>Values: reason</td><td><code>{{ $json.reason }}</code><small>Maps reason from the node just before.</small></td></tr><tr><td>Values: summary</td><td><code>{{ $json.summary }}</code><small>Maps summary from the node just before.</small></td></tr><tr><td>Values: status</td><td><code>{{ $json.status }}</code><small>Maps status from the node just before.</small></td></tr><tr><td>Values: email_subject</td><td><code>{{ $json.email_subject }}</code><small>Maps email_subject from the node just before.</small></td></tr><tr><td>Values: email_body</td><td><code>{{ $json.email_body }}</code><small>Maps email_body from the node just before.</small></td></tr><tr><td>Values: updated_at</td><td><code>{{ $now.toISO() }}</code><small>Maps the current date and time.</small></td></tr><tr><td>Cell Format</td><td>Let n8n format</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
-  &quot;lead_id&quot;: &quot;LEAD-22&quot;,
-  &quot;received_at&quot;: &quot;2026-12-29T15:57:21.493Z&quot;,
+<details id="node-18"><summary><b>18. Save Lead</b><span>Append row in sheet, version 4.7</span></summary><div><p>Saves the lead before anyone is asked, so nothing is lost if the approval never comes.</p><p><b>Add it:</b> press <b>+</b>, search <b>Google Sheets</b>, pick <b>Append row in sheet</b>, then rename it to <b>Save Lead</b>.</p><ul><li><b>Cell Format</b> is under <b>Add option</b>. The value shown stores exactly what was sent, so a stranger can’t slip a live formula into your sheet.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Sheets account</td></tr><tr><td>Resource</td><td>Sheet Within Document</td></tr><tr><td>Operation</td><td>Append Row</td></tr><tr><td>Document (By ID)</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}</code><small>Maps your google_sheet_id from the Settings node.</small></td></tr><tr><td>Sheet (By Name)</td><td>Leads</td></tr><tr><td>Mapping Column Mode</td><td>Map Each Column Manually</td></tr><tr><td>Values: lead_id</td><td><code>{{ $json.lead_id }}</code><small>Maps lead_id from the node just before.</small></td></tr><tr><td>Values: received_at</td><td><code>{{ $json.received_at }}</code><small>Maps received_at from the node just before.</small></td></tr><tr><td>Values: name</td><td><code>{{ $json.name }}</code><small>Maps name from the node just before.</small></td></tr><tr><td>Values: email</td><td><code>{{ $json.email }}</code><small>Maps email from the node just before.</small></td></tr><tr><td>Values: phone</td><td><code>{{ $json.phone }}</code><small>Maps phone from the node just before.</small></td></tr><tr><td>Values: company</td><td><code>{{ $json.company }}</code><small>Maps company from the node just before.</small></td></tr><tr><td>Values: message</td><td><code>{{ $json.message }}</code><small>Maps message from the node just before.</small></td></tr><tr><td>Values: source</td><td><code>{{ $json.source }}</code><small>Maps source from the node just before.</small></td></tr><tr><td>Values: score</td><td><code>{{ $json.score }}</code><small>Maps score from the node just before.</small></td></tr><tr><td>Values: reason</td><td><code>{{ $json.reason }}</code><small>Maps reason from the node just before.</small></td></tr><tr><td>Values: summary</td><td><code>{{ $json.summary }}</code><small>Maps summary from the node just before.</small></td></tr><tr><td>Values: status</td><td><code>{{ $json.status }}</code><small>Maps status from the node just before.</small></td></tr><tr><td>Values: email_subject</td><td><code>{{ $json.email_subject }}</code><small>Maps email_subject from the node just before.</small></td></tr><tr><td>Values: email_body</td><td><code>{{ $json.email_body }}</code><small>Maps email_body from the node just before.</small></td></tr><tr><td>Values: updated_at</td><td><code>{{ $now.toISO() }}</code><small>Maps the current date and time.</small></td></tr><tr><td>Cell Format</td><td>Let n8n format</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+  &quot;lead_id&quot;: &quot;LEAD-58&quot;,
+  &quot;received_at&quot;: &quot;2026-12-30T10:07:50.770Z&quot;,
   &quot;name&quot;: &quot;Asha Rao&quot;,
   &quot;email&quot;: &quot;asha@raobakery.example&quot;,
   &quot;phone&quot;: &quot;+1 555 0100&quot;,
@@ -2445,12 +2711,12 @@ return [{ json: {
   &quot;status&quot;: &quot;WAITING_APPROVAL&quot;,
   &quot;email_subject&quot;: &quot;Your website rebuild with online ordering&quot;,
   &quot;email_body&quot;: &quot;Hi Asha Rao,\n\nThanks for getting in touch about rebuilding your site before the end of March. Online ordering is something we set up often for food bu…&quot;,
-  &quot;updated_at&quot;: &quot;2026-12-29T15:57:21.629+00:00&quot;
+  &quot;updated_at&quot;: &quot;2026-12-30T10:07:51.678+00:00&quot;
 }</code></pre></div></div></details>
 <h3 class="stage">3 Decision and approval</h3>
-<details id="node-17"><summary><b>17. Route Lead</b><span>Switch, version 3.5</span></summary><div><p>A fork with three exits: good leads, cold leads and leads that need your eyes.</p><p><b>Add it:</b> press <b>+</b>, search <b>Switch</b>, pick <b>Switch</b>, then rename it to <b>Route Lead</b>.</p><ul><li>Add two routing rules, tick <b>Rename Output</b> on each, then set <b>Fallback Output</b> to <b>Extra Output</b>.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Mode</td><td>Rules</td></tr><tr><td>Rule 1, named “Good lead”</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.status }}  →  String: is equal to WAITING_APPROVAL</code><small>Maps status from the checked AI answer.</small></td></tr><tr><td>Rule 2, named “Cold lead”</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.status }}  →  String: is equal to COLD</code><small>Maps status from the checked AI answer.</small></td></tr><tr><td>Fallback Output</td><td>Extra Output</td></tr><tr><td>Rename Fallback Output</td><td>Needs review</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
-  &quot;lead_id&quot;: &quot;LEAD-22&quot;,
-  &quot;received_at&quot;: &quot;2026-12-29T15:57:21.493Z&quot;,
+<details id="node-19"><summary><b>19. Route Lead</b><span>Switch, version 3.5</span></summary><div><p>A fork with three exits: good leads, cold leads and leads that need your eyes.</p><p><b>Add it:</b> press <b>+</b>, search <b>Switch</b>, pick <b>Switch</b>, then rename it to <b>Route Lead</b>.</p><ul><li>Add two routing rules, tick <b>Rename Output</b> on each, then set <b>Fallback Output</b> to <b>Extra Output</b>.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Mode</td><td>Rules</td></tr><tr><td>Rule 1, named “Good lead”</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.status }}  →  String: is equal to WAITING_APPROVAL</code><small>Maps status from the checked AI answer.</small></td></tr><tr><td>Rule 2, named “Cold lead”</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.status }}  →  String: is equal to COLD</code><small>Maps status from the checked AI answer.</small></td></tr><tr><td>Fallback Output</td><td>Extra Output</td></tr><tr><td>Rename Fallback Output</td><td>Needs review</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+  &quot;lead_id&quot;: &quot;LEAD-58&quot;,
+  &quot;received_at&quot;: &quot;2026-12-30T10:07:50.770Z&quot;,
   &quot;name&quot;: &quot;Asha Rao&quot;,
   &quot;email&quot;: &quot;asha@raobakery.example&quot;,
   &quot;phone&quot;: &quot;+1 555 0100&quot;,
@@ -2463,9 +2729,9 @@ return [{ json: {
   &quot;status&quot;: &quot;WAITING_APPROVAL&quot;,
   &quot;email_subject&quot;: &quot;Your website rebuild with online ordering&quot;,
   &quot;email_body&quot;: &quot;Hi Asha Rao,\n\nThanks for getting in touch about rebuilding your site before the end of March. Online ordering is something we set up often for food bu…&quot;,
-  &quot;updated_at&quot;: &quot;2026-12-29T15:57:21.629+00:00&quot;
+  &quot;updated_at&quot;: &quot;2026-12-30T10:07:51.678+00:00&quot;
 }</code></pre></div></div></details>
-<details id="node-18"><summary><b>18. Ask For Approval</b><span>Send message and wait for response, version 1.3</span></summary><div><p>Sends you the lead with Approve and Decline buttons, then pauses. The run sleeps until you tap or the time runs out.</p><p><b>Add it:</b> press <b>+</b>, search <b>Telegram</b>, pick <b>Send message and wait for response</b>, then rename it to <b>Ask For Approval</b>.</p><ul><li>Keep <b>Approve Within Chat</b> on. Only your own Telegram ID can press the buttons.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Telegram account</td></tr><tr><td>Resource</td><td>Message</td></tr><tr><td>Operation</td><td>Send and Wait for Response</td></tr><tr><td>Chat ID</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.telegram_chat_id }}</code><small>Maps your telegram_chat_id from the Settings node.</small></td></tr><tr><td>Message</td><td><code>*New lead, score {{ $(&#x27;Check AI Answer&#x27;).first().json.score }}/100*
+<details id="node-20"><summary><b>20. Ask For Approval</b><span>Send message and wait for response, version 1.3</span></summary><div><p>Sends you the lead with Approve and Decline buttons, then pauses. The run sleeps until you tap or the time runs out.</p><p><b>Add it:</b> press <b>+</b>, search <b>Telegram</b>, pick <b>Send message and wait for response</b>, then rename it to <b>Ask For Approval</b>.</p><ul><li>Keep <b>Approve Within Chat</b> on. Only your own Telegram ID can press the buttons.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Telegram account</td></tr><tr><td>Resource</td><td>Message</td></tr><tr><td>Operation</td><td>Send and Wait for Response</td></tr><tr><td>Chat ID</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.telegram_chat_id }}</code><small>Maps your telegram_chat_id from the Settings node.</small></td></tr><tr><td>Message</td><td><code>*New lead, score {{ $(&#x27;Check AI Answer&#x27;).first().json.score }}/100*
 {{ $(&#x27;Check AI Answer&#x27;).first().json.tg.name }} · {{ $(&#x27;Check AI Answer&#x27;).first().json.tg.company }}
 {{ $(&#x27;Check AI Answer&#x27;).first().json.tg.email }}
 
@@ -2488,10 +2754,10 @@ Approve to save this as a Gmail draft. Nothing is sent.</code><small>Maps score 
     },
     &quot;chatId&quot;: 111,
     &quot;messageId&quot;: 1,
-    &quot;respondedAt&quot;: &quot;2026-12-29T15:57:22.100Z&quot;
+    &quot;respondedAt&quot;: &quot;2026-12-30T10:07:51.837Z&quot;
   }
 }</code></pre></div></div></details>
-<details id="node-19"><summary><b>19. Approved?</b><span>If, version 2.4</span></summary><div><p>Approve leaves by <b>true</b>. Decline and no answer leave by <b>false</b>.</p><p><b>Add it:</b> press <b>+</b>, search <b>If</b>, pick <b>If</b>, then rename it to <b>Approved?</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Condition</td><td><code>{{ $json.data?.approved === true }}  →  Boolean: is true</code><small>Maps your answer from Telegram; the ?. avoids a crash when nobody answered.</small></td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+<details id="node-21"><summary><b>21. Approved?</b><span>If, version 2.4</span></summary><div><p>Approve leaves by <b>true</b>. Decline and no answer leave by <b>false</b>.</p><p><b>Add it:</b> press <b>+</b>, search <b>If</b>, pick <b>If</b>, then rename it to <b>Approved?</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Condition</td><td><code>{{ $json.data?.approved === true }}  →  Boolean: is true</code><small>Maps your answer from Telegram; the ?. avoids a crash when nobody answered.</small></td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
   &quot;data&quot;: {
     &quot;approved&quot;: true,
     &quot;responder&quot;: {
@@ -2501,11 +2767,11 @@ Approve to save this as a Gmail draft. Nothing is sent.</code><small>Maps score 
     },
     &quot;chatId&quot;: 111,
     &quot;messageId&quot;: 1,
-    &quot;respondedAt&quot;: &quot;2026-12-29T15:57:22.100Z&quot;
+    &quot;respondedAt&quot;: &quot;2026-12-30T10:07:51.837Z&quot;
   }
 }</code></pre></div></div></details>
 <h3 class="stage">4 Output and audit</h3>
-<details id="node-20"><summary><b>20. Create Gmail Draft</b><span>Create a draft, version 2.3</span></summary><div><p>Saves the reply in your Gmail Drafts folder. It never sends.</p><p><b>Add it:</b> press <b>+</b>, search <b>Gmail</b>, pick <b>Create a draft</b>, then rename it to <b>Create Gmail Draft</b>.</p><ul><li><b>To Email</b> is under <b>Add option</b>.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Gmail account</td></tr><tr><td>Resource</td><td>Draft</td></tr><tr><td>Operation</td><td>Create</td></tr><tr><td>Subject</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.email_subject }}</code><small>Maps email_subject from the checked AI answer.</small></td></tr><tr><td>Email Type</td><td>Text</td></tr><tr><td>Message</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.email_body }}</code><small>Maps email_body from the checked AI answer.</small></td></tr><tr><td>To Email</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.email }}</code><small>Maps email from the checked AI answer.</small></td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+<details id="node-22"><summary><b>22. Create Gmail Draft</b><span>Create a draft, version 2.3</span></summary><div><p>Saves the reply in your Gmail Drafts folder. It never sends.</p><p><b>Add it:</b> press <b>+</b>, search <b>Gmail</b>, pick <b>Create a draft</b>, then rename it to <b>Create Gmail Draft</b>.</p><ul><li><b>To Email</b> is under <b>Add option</b>.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Gmail account</td></tr><tr><td>Resource</td><td>Draft</td></tr><tr><td>Operation</td><td>Create</td></tr><tr><td>Subject</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.email_subject }}</code><small>Maps email_subject from the checked AI answer.</small></td></tr><tr><td>Email Type</td><td>Text</td></tr><tr><td>Message</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.email_body }}</code><small>Maps email_body from the checked AI answer.</small></td></tr><tr><td>To Email</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.email }}</code><small>Maps email from the checked AI answer.</small></td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
   &quot;id&quot;: &quot;r-1&quot;,
   &quot;message&quot;: {
     &quot;id&quot;: &quot;m1&quot;,
@@ -2515,7 +2781,7 @@ Approve to save this as a Gmail draft. Nothing is sent.</code><small>Maps score 
     ]
   }
 }</code></pre></div></div></details>
-<details id="node-21"><summary><b>21. Tell Me Draft Is Ready</b><span>Send a text message, version 1.3</span></summary><div><p>Messages you that the draft is waiting. If Telegram is down, the run carries on.</p><p><b>Add it:</b> press <b>+</b>, search <b>Telegram</b>, pick <b>Send a text message</b>, then rename it to <b>Tell Me Draft Is Ready</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Telegram account</td></tr><tr><td>Resource</td><td>Message</td></tr><tr><td>Operation</td><td>Send Message</td></tr><tr><td>Chat ID</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.telegram_chat_id }}</code><small>Maps your telegram_chat_id from the Settings node.</small></td></tr><tr><td>Text</td><td><code>Draft saved for {{ $(&#x27;Check AI Answer&#x27;).first().json.tg.name }}.
+<details id="node-23"><summary><b>23. Tell Me Draft Is Ready</b><span>Send a text message, version 1.3</span></summary><div><p>Messages you that the draft is waiting. If Telegram is down, the run carries on.</p><p><b>Add it:</b> press <b>+</b>, search <b>Telegram</b>, pick <b>Send a text message</b>, then rename it to <b>Tell Me Draft Is Ready</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Telegram account</td></tr><tr><td>Resource</td><td>Message</td></tr><tr><td>Operation</td><td>Send Message</td></tr><tr><td>Chat ID</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.telegram_chat_id }}</code><small>Maps your telegram_chat_id from the Settings node.</small></td></tr><tr><td>Text</td><td><code>Draft saved for {{ $(&#x27;Check AI Answer&#x27;).first().json.tg.name }}.
 Open Gmail, read it once more and press Send:
 https://mail.google.com/mail/#drafts</code><small>Maps the lead’s name, made safe for Telegram.</small></td></tr><tr><td>Additional Fields: Append n8n Attribution</td><td>Off</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms; On Error: Continue</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
   &quot;ok&quot;: true,
@@ -2528,20 +2794,20 @@ https://mail.google.com/mail/#drafts</code><small>Maps the lead’s name, made s
     &quot;text&quot;: &quot;Draft saved for Asha Rao.\nOpen Gmail, read it once more and press Send:\nhttps://mail.google.com/mail/#drafts&quot;
   }
 }</code></pre></div></div></details>
-<details id="node-22"><summary><b>22. Mark Draft Created</b><span>Edit Fields (Set), version 3.5</span></summary><div><p>Sets the final status for approved leads.</p><p><b>Add it:</b> press <b>+</b>, search <b>Edit Fields</b>, pick <b>Edit Fields (Set)</b>, then rename it to <b>Mark Draft Created</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Mode</td><td>Manual Mapping</td></tr><tr><td>status (String)</td><td>DRAFT_CREATED</td></tr><tr><td>detail (String)</td><td>Approved in Telegram, Gmail draft saved</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+<details id="node-24"><summary><b>24. Mark Draft Created</b><span>Edit Fields (Set), version 3.5</span></summary><div><p>Sets the final status for approved leads.</p><p><b>Add it:</b> press <b>+</b>, search <b>Edit Fields</b>, pick <b>Edit Fields (Set)</b>, then rename it to <b>Mark Draft Created</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Mode</td><td>Manual Mapping</td></tr><tr><td>status (String)</td><td>DRAFT_CREATED</td></tr><tr><td>detail (String)</td><td>Approved in Telegram, Gmail draft saved</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
   &quot;status&quot;: &quot;DRAFT_CREATED&quot;,
   &quot;detail&quot;: &quot;Approved in Telegram, Gmail draft saved&quot;
 }</code></pre></div></div></details>
-<details id="node-23"><summary><b>23. Mark Not Approved</b><span>Edit Fields (Set), version 3.5</span></summary><div><p>Sets the final status to DECLINED, or to NO_ANSWER when the waiting time ran out.</p><p><b>Add it:</b> press <b>+</b>, search <b>Edit Fields</b>, pick <b>Edit Fields (Set)</b>, then rename it to <b>Mark Not Approved</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Mode</td><td>Manual Mapping</td></tr><tr><td>status (String)</td><td><code>{{ $json.data?.approved === false ? &#x27;DECLINED&#x27; : &#x27;NO_ANSWER&#x27; }}</code><small>Maps your answer from Telegram; the ?. avoids a crash when nobody answered.</small></td></tr><tr><td>detail (String)</td><td><code>{{ $json.data?.approved === false ? &#x27;Declined in Telegram&#x27; : &#x27;Nobody answered in time&#x27; }}</code><small>Maps your answer from Telegram; the ?. avoids a crash when nobody answered.</small></td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+<details id="node-25"><summary><b>25. Mark Not Approved</b><span>Edit Fields (Set), version 3.5</span></summary><div><p>Sets the final status to DECLINED, or to NO_ANSWER when the waiting time ran out.</p><p><b>Add it:</b> press <b>+</b>, search <b>Edit Fields</b>, pick <b>Edit Fields (Set)</b>, then rename it to <b>Mark Not Approved</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Mode</td><td>Manual Mapping</td></tr><tr><td>status (String)</td><td><code>{{ $json.data?.approved === false ? &#x27;DECLINED&#x27; : &#x27;NO_ANSWER&#x27; }}</code><small>Maps your answer from Telegram; the ?. avoids a crash when nobody answered.</small></td></tr><tr><td>detail (String)</td><td><code>{{ $json.data?.approved === false ? &#x27;Declined in Telegram&#x27; : &#x27;Nobody answered in time&#x27; }}</code><small>Maps your answer from Telegram; the ?. avoids a crash when nobody answered.</small></td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
   &quot;status&quot;: &quot;DECLINED&quot;,
   &quot;detail&quot;: &quot;Declined in Telegram&quot;
 }</code></pre></div></div></details>
-<details id="node-24"><summary><b>24. Update Lead Status</b><span>Update row in sheet, version 4.7</span></summary><div><p>Finds the lead’s row by its ID and updates the status.</p><p><b>Add it:</b> press <b>+</b>, search <b>Google Sheets</b>, pick <b>Update row in sheet</b>, then rename it to <b>Update Lead Status</b>.</p><ul><li>Set <b>Column to match on</b> to <b>lead_id</b>.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Sheets account</td></tr><tr><td>Resource</td><td>Sheet Within Document</td></tr><tr><td>Operation</td><td>Update Row</td></tr><tr><td>Document (By ID)</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}</code><small>Maps your google_sheet_id from the Settings node.</small></td></tr><tr><td>Sheet (By Name)</td><td>Leads</td></tr><tr><td>Mapping Column Mode</td><td>Map Each Column Manually</td></tr><tr><td>Column to match on</td><td>lead_id</td></tr><tr><td>Values: lead_id</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.lead_id }}</code><small>Maps lead_id from the checked AI answer.</small></td></tr><tr><td>Values: status</td><td><code>{{ $json.status }}</code><small>Maps status from the node just before.</small></td></tr><tr><td>Values: updated_at</td><td><code>{{ $now.toISO() }}</code><small>Maps the current date and time.</small></td></tr><tr><td>Cell Format</td><td>Let n8n format</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
-  &quot;lead_id&quot;: &quot;LEAD-22&quot;,
+<details id="node-26"><summary><b>26. Update Lead Status</b><span>Update row in sheet, version 4.7</span></summary><div><p>Finds the lead’s row by its ID and updates the status.</p><p><b>Add it:</b> press <b>+</b>, search <b>Google Sheets</b>, pick <b>Update row in sheet</b>, then rename it to <b>Update Lead Status</b>.</p><ul><li>Set <b>Column to match on</b> to <b>lead_id</b>.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Sheets account</td></tr><tr><td>Resource</td><td>Sheet Within Document</td></tr><tr><td>Operation</td><td>Update Row</td></tr><tr><td>Document (By ID)</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}</code><small>Maps your google_sheet_id from the Settings node.</small></td></tr><tr><td>Sheet (By Name)</td><td>Leads</td></tr><tr><td>Mapping Column Mode</td><td>Map Each Column Manually</td></tr><tr><td>Column to match on</td><td>lead_id</td></tr><tr><td>Values: lead_id</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.lead_id }}</code><small>Maps lead_id from the checked AI answer.</small></td></tr><tr><td>Values: status</td><td><code>{{ $json.status }}</code><small>Maps status from the node just before.</small></td></tr><tr><td>Values: updated_at</td><td><code>{{ $now.toISO() }}</code><small>Maps the current date and time.</small></td></tr><tr><td>Cell Format</td><td>Let n8n format</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+  &quot;lead_id&quot;: &quot;LEAD-58&quot;,
   &quot;status&quot;: &quot;DRAFT_CREATED&quot;,
-  &quot;updated_at&quot;: &quot;2026-12-29T15:57:22.200+00:00&quot;
+  &quot;updated_at&quot;: &quot;2026-12-30T10:07:51.908+00:00&quot;
 }</code></pre></div></div></details>
-<details id="node-25"><summary><b>25. Send Review Alert</b><span>Send a text message, version 1.3</span></summary><div><p>Asks you to look at the lead yourself when the AI gave no usable answer. Connect it to <b>Needs review</b>.</p><p><b>Add it:</b> press <b>+</b>, search <b>Telegram</b>, pick <b>Send a text message</b>, then rename it to <b>Send Review Alert</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Telegram account</td></tr><tr><td>Resource</td><td>Message</td></tr><tr><td>Operation</td><td>Send Message</td></tr><tr><td>Chat ID</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.telegram_chat_id }}</code><small>Maps your telegram_chat_id from the Settings node.</small></td></tr><tr><td>Text</td><td><code>*Please check this lead yourself*
+<details id="node-27"><summary><b>27. Send Review Alert</b><span>Send a text message, version 1.3</span></summary><div><p>Asks you to look at the lead yourself when the AI gave no usable answer. Connect it to <b>Needs review</b>.</p><p><b>Add it:</b> press <b>+</b>, search <b>Telegram</b>, pick <b>Send a text message</b>, then rename it to <b>Send Review Alert</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Telegram account</td></tr><tr><td>Resource</td><td>Message</td></tr><tr><td>Operation</td><td>Send Message</td></tr><tr><td>Chat ID</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.telegram_chat_id }}</code><small>Maps your telegram_chat_id from the Settings node.</small></td></tr><tr><td>Text</td><td><code>*Please check this lead yourself*
 {{ $(&#x27;Check AI Answer&#x27;).first().json.tg.name }} · {{ $(&#x27;Check AI Answer&#x27;).first().json.tg.company }}
 {{ $(&#x27;Check AI Answer&#x27;).first().json.tg.email }}
 
@@ -2550,7 +2816,7 @@ https://mail.google.com/mail/#drafts</code><small>Maps the lead’s name, made s
 {{ $(&#x27;Check AI Answer&#x27;).first().json.tg.reason }}</code><small>Maps the lead’s name, made safe for Telegram; the lead’s company, made safe for Telegram; the lead’s email, made safe for Telegram; and more in the same way.</small></td></tr><tr><td>Additional Fields: Append n8n Attribution</td><td>Off</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms; On Error: Continue</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
   &quot;ok&quot;: true,
   &quot;result&quot;: {
-    &quot;message_id&quot;: 8,
+    &quot;message_id&quot;: 9,
     &quot;chat&quot;: {
       &quot;id&quot;: 111,
       &quot;type&quot;: &quot;private&quot;
@@ -2558,18 +2824,18 @@ https://mail.google.com/mail/#drafts</code><small>Maps the lead’s name, made s
     &quot;text&quot;: &quot;*Please check this lead yourself*\nAsha Rao · Rao Bakery\nc@raobakery.example\n\nWe need our website rebuilt with online ordering before the end of March.…&quot;
   }
 }</code></pre></div></div></details>
-<details id="node-26"><summary><b>26. Write Audit Log</b><span>Append row in sheet, version 4.7</span></summary><div><p>The last stop for every new lead. One line per lead: when, what happened, which run.</p><p><b>Add it:</b> press <b>+</b>, search <b>Google Sheets</b>, pick <b>Append row in sheet</b>, then rename it to <b>Write Audit Log</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Sheets account</td></tr><tr><td>Resource</td><td>Sheet Within Document</td></tr><tr><td>Operation</td><td>Append Row</td></tr><tr><td>Document (By ID)</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}</code><small>Maps your google_sheet_id from the Settings node.</small></td></tr><tr><td>Sheet (By Name)</td><td>Audit</td></tr><tr><td>Mapping Column Mode</td><td>Map Each Column Manually</td></tr><tr><td>Values: time</td><td><code>{{ $now.toISO() }}</code><small>Maps the current date and time.</small></td></tr><tr><td>Values: lead_id</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.lead_id }}</code><small>Maps lead_id from the checked AI answer.</small></td></tr><tr><td>Values: event</td><td><code>{{ $json.status ?? $(&#x27;Check AI Answer&#x27;).first().json.status }}</code><small>Maps status from the checked AI answer.</small></td></tr><tr><td>Values: detail</td><td><code>{{ &#x27;Score &#x27; + ($(&#x27;Check AI Answer&#x27;).first().json.score === &#x27;&#x27; ? &#x27;none&#x27; : $(&#x27;Check AI Answer&#x27;).first().json.score) + &#x27;. &#x27; + $(&#x27;Check AI Answer&#x27;).first().json.reason }}</code><small>Maps score from the checked AI answer.</small></td></tr><tr><td>Values: execution_id</td><td><code>{{ $execution.id }}</code><small>Maps the number of this run, to find it under Executions.</small></td></tr><tr><td>Cell Format</td><td>Let n8n format</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
-  &quot;time&quot;: &quot;2026-12-29T15:57:22.238+00:00&quot;,
-  &quot;lead_id&quot;: &quot;LEAD-22&quot;,
+<details id="node-28"><summary><b>28. Write Audit Log</b><span>Append row in sheet, version 4.7</span></summary><div><p>The last stop for every new lead. One line per lead: when, what happened, which run.</p><p><b>Add it:</b> press <b>+</b>, search <b>Google Sheets</b>, pick <b>Append row in sheet</b>, then rename it to <b>Write Audit Log</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Google Sheets account</td></tr><tr><td>Resource</td><td>Sheet Within Document</td></tr><tr><td>Operation</td><td>Append Row</td></tr><tr><td>Document (By ID)</td><td><code>{{ $(&#x27;Settings&#x27;).first().json.google_sheet_id }}</code><small>Maps your google_sheet_id from the Settings node.</small></td></tr><tr><td>Sheet (By Name)</td><td>Audit</td></tr><tr><td>Mapping Column Mode</td><td>Map Each Column Manually</td></tr><tr><td>Values: time</td><td><code>{{ $now.toISO() }}</code><small>Maps the current date and time.</small></td></tr><tr><td>Values: lead_id</td><td><code>{{ $(&#x27;Check AI Answer&#x27;).first().json.lead_id }}</code><small>Maps lead_id from the checked AI answer.</small></td></tr><tr><td>Values: event</td><td><code>{{ $json.status ?? $(&#x27;Check AI Answer&#x27;).first().json.status }}</code><small>Maps status from the checked AI answer.</small></td></tr><tr><td>Values: detail</td><td><code>{{ &#x27;Score &#x27; + ($(&#x27;Check AI Answer&#x27;).first().json.score === &#x27;&#x27; ? &#x27;none&#x27; : $(&#x27;Check AI Answer&#x27;).first().json.score) + &#x27;. &#x27; + $(&#x27;Check AI Answer&#x27;).first().json.reason }}</code><small>Maps score from the checked AI answer.</small></td></tr><tr><td>Values: execution_id</td><td><code>{{ $execution.id }}</code><small>Maps the number of this run, to find it under Executions.</small></td></tr><tr><td>Cell Format</td><td>Let n8n format</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+  &quot;time&quot;: &quot;2026-12-30T10:07:51.927+00:00&quot;,
+  &quot;lead_id&quot;: &quot;LEAD-58&quot;,
   &quot;event&quot;: &quot;DRAFT_CREATED&quot;,
   &quot;detail&quot;: &quot;Score 88. Clear need for a rebuild, with a budget and a deadline.&quot;,
-  &quot;execution_id&quot;: &quot;22&quot;
+  &quot;execution_id&quot;: &quot;58&quot;
 }</code></pre></div></div></details>
 <h3 class="stage">5 Error handling</h3>
-<details id="node-27"><summary><b>27. When Something Fails</b><span>Error Trigger, version 1</span></summary><div><p>Starts by itself when a published run of this workflow fails. It has no settings. It does not fire for manual test runs.</p><p><b>Add it:</b> press <b>+</b>, search <b>Error Trigger</b>, pick <b>Error Trigger</b>, then rename it to <b>When Something Fails</b>.</p><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+<details id="node-29"><summary><b>29. When Something Fails</b><span>Error Trigger, version 1</span></summary><div><p>Starts by itself when a published run of this workflow fails. It has no settings. It does not fire for manual test runs.</p><p><b>Add it:</b> press <b>+</b>, search <b>Error Trigger</b>, pick <b>Error Trigger</b>, then rename it to <b>When Something Fails</b>.</p><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
   &quot;execution&quot;: {
-    &quot;id&quot;: &quot;26&quot;,
-    &quot;url&quot;: &quot;http://localhost:5678/workflow/5g4X2WO61fQrZqCX/executions/26&quot;,
+    &quot;id&quot;: &quot;63&quot;,
+    &quot;url&quot;: &quot;http://localhost:5678/workflow/5g4X2WO61fQrZqCX/executions/63&quot;,
     &quot;error&quot;: {
       &quot;name&quot;: &quot;NodeOperationError&quot;,
       &quot;level&quot;: &quot;warning&quot;,
@@ -2577,7 +2843,7 @@ https://mail.google.com/mail/#drafts</code><small>Maps the lead’s name, made s
       &quot;tags&quot;: {
         &quot;reWrapped&quot;: true
       },
-      &quot;timestamp&quot;: 1798559865890,
+      &quot;timestamp&quot;: 1798625295326,
       &quot;functionality&quot;: &quot;regular&quot;,
       &quot;messages&quot;: [
         &quot;unhandled&quot;
@@ -2588,7 +2854,7 @@ https://mail.google.com/mail/#drafts</code><small>Maps the lead’s name, made s
     &quot;mode&quot;: &quot;webhook&quot;,
     &quot;executionContext&quot;: {
       &quot;version&quot;: 1,
-      &quot;establishedAt&quot;: 1798559855076,
+      &quot;establishedAt&quot;: 1798625284635,
       &quot;source&quot;: &quot;webhook&quot;,
       &quot;triggerNode&quot;: {
         &quot;name&quot;: &quot;Lead Webhook&quot;,
@@ -2606,7 +2872,7 @@ https://mail.google.com/mail/#drafts</code><small>Maps the lead’s name, made s
     &quot;name&quot;: &quot;Lead Qualifier - AI Draft + Telegram Approval&quot;
   }
 }</code></pre></div></div></details>
-<details id="node-28"><summary><b>28. Build Error Message</b><span>Edit Fields (Set), version 3.5</span></summary><div><p>Writes the alert. This branch is a separate run and can’t see the Settings node, so it needs your chat ID again.</p><p><b>Add it:</b> press <b>+</b>, search <b>Edit Fields</b>, pick <b>Edit Fields (Set)</b>, then rename it to <b>Build Error Message</b>.</p><ul><li>Paste your chat ID here too.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Mode</td><td>Manual Mapping</td></tr><tr><td>telegram_chat_id (String)</td><td>PASTE_YOUR_TELEGRAM_CHAT_ID</td></tr><tr><td>text (String)</td><td><code>*Workflow failed*
+<details id="node-30"><summary><b>30. Build Error Message</b><span>Edit Fields (Set), version 3.5</span></summary><div><p>Writes the alert. This branch is a separate run and can’t see the Settings node, so it needs your chat ID again.</p><p><b>Add it:</b> press <b>+</b>, search <b>Edit Fields</b>, pick <b>Edit Fields (Set)</b>, then rename it to <b>Build Error Message</b>.</p><ul><li>Paste your chat ID here too.</li></ul><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Mode</td><td>Manual Mapping</td></tr><tr><td>telegram_chat_id (String)</td><td>PASTE_YOUR_TELEGRAM_CHAT_ID</td></tr><tr><td>text (String)</td><td><code>*Workflow failed*
 Workflow: {{ String($json.workflow?.name ?? &#x27;unknown&#x27;).slice(0, 100).replace(/([_*`\[])/g, &#x27;\\$1&#x27;) }}
 Step: {{ String($json.execution?.lastNodeExecuted ?? &#x27;could not start&#x27;).slice(0, 100).replace(/([_*`\[])/g, &#x27;\\$1&#x27;) }}
 Error: {{ String($json.execution?.error?.message ?? $json.trigger?.error?.message ?? &#x27;unknown&#x27;).slice(0, 500).replace(/([_*`\[])/g, &#x27;\\$1&#x27;) }}
@@ -2614,17 +2880,17 @@ Execution: {{ $json.execution?.id ?? &#x27;none&#x27; }}
 
 Fix the cause first. Then open n8n, Overview, Executions, click the ... button on the red row and choose Retry.</code><small>Maps details of the failed run.</small></td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
   &quot;telegram_chat_id&quot;: &quot;123456789&quot;,
-  &quot;text&quot;: &quot;*Workflow failed*\nWorkflow: Lead Qualifier - AI Draft + Telegram Approval\nStep: Create Gmail Draft\nError: unhandled (item 0)\nExecution: 26\n\nFix the ca…&quot;
+  &quot;text&quot;: &quot;*Workflow failed*\nWorkflow: Lead Qualifier - AI Draft + Telegram Approval\nStep: Create Gmail Draft\nError: unhandled (item 0)\nExecution: 63\n\nFix the ca…&quot;
 }</code></pre></div></div></details>
-<details id="node-29"><summary><b>29. Send Error Alert</b><span>Send a text message, version 1.3</span></summary><div><p>Sends the alert to you.</p><p><b>Add it:</b> press <b>+</b>, search <b>Telegram</b>, pick <b>Send a text message</b>, then rename it to <b>Send Error Alert</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Telegram account</td></tr><tr><td>Resource</td><td>Message</td></tr><tr><td>Operation</td><td>Send Message</td></tr><tr><td>Chat ID</td><td><code>{{ $json.telegram_chat_id }}</code><small>Maps telegram_chat_id from the node just before.</small></td></tr><tr><td>Text</td><td><code>{{ $json.text }}</code><small>Maps text from the node just before.</small></td></tr><tr><td>Additional Fields: Append n8n Attribution</td><td>Off</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
+<details id="node-31"><summary><b>31. Send Error Alert</b><span>Send a text message, version 1.3</span></summary><div><p>Sends the alert to you.</p><p><b>Add it:</b> press <b>+</b>, search <b>Telegram</b>, pick <b>Send a text message</b>, then rename it to <b>Send Error Alert</b>.</p><table class="stack"><thead><tr><th>Field</th><th>Value</th></tr></thead><tbody><tr><td>Credential</td><td>Telegram account</td></tr><tr><td>Resource</td><td>Message</td></tr><tr><td>Operation</td><td>Send Message</td></tr><tr><td>Chat ID</td><td><code>{{ $json.telegram_chat_id }}</code><small>Maps telegram_chat_id from the node just before.</small></td></tr><tr><td>Text</td><td><code>{{ $json.text }}</code><small>Maps text from the node just before.</small></td></tr><tr><td>Additional Fields: Append n8n Attribution</td><td>Off</td></tr><tr><td>Settings tab</td><td>Retry On Fail: On, Max Tries: 3, Wait Between Tries: 5000 ms</td></tr></tbody></table><h5>What you should see</h5><div class="code "><button type="button" class="copy">Copy</button><pre><code>{
   &quot;ok&quot;: true,
   &quot;result&quot;: {
-    &quot;message_id&quot;: 12,
+    &quot;message_id&quot;: 13,
     &quot;chat&quot;: {
       &quot;id&quot;: 111,
       &quot;type&quot;: &quot;private&quot;
     },
-    &quot;text&quot;: &quot;*Workflow failed*\nWorkflow: Lead Qualifier - AI Draft + Telegram Approval\nStep: Create Gmail Draft\nError: unhandled (item 0)\nExecution: 26\n\nFix the ca…&quot;
+    &quot;text&quot;: &quot;*Workflow failed*\nWorkflow: Lead Qualifier - AI Draft + Telegram Approval\nStep: Create Gmail Draft\nError: unhandled (item 0)\nExecution: 63\n\nFix the ca…&quot;
   }
 }</code></pre></div></div></details>
 </div></section><section id="part-5"><div class="w"><h2>Part 5: Test it, fix it, go live</h2>
@@ -2644,7 +2910,7 @@ Invoke-RestMethod -Method Post `
   -ContentType &quot;application/json&quot; -Body $lead</code></pre></div></div></li><li class="tick"><input type="checkbox" id="step-48"><label for="step-48">PowerShell answers with <code>accepted</code> and a lead ID. Within seconds Telegram shows the lead with two buttons.</label></li><li class="tick"><input type="checkbox" id="step-49"><label for="step-49">Press <b>Approve</b>. The nodes turn green one after another.</label></li><li class="tick"><input type="checkbox" id="step-50"><label for="step-50">Check three places: the reply is in Gmail Drafts, the Leads tab has one row with DRAFT_CREATED, and the Audit tab has one line.</label></li></ul>
 <p>Test address and live address are different. <code>/webhook-test/new-lead</code> works for one lead after you press Execute. <code>/webhook/new-lead</code> works all the time, but only after you publish.</p>
 <h3>Then try the other paths</h3>
-<table class="stack"><thead><tr><th>Send this</th><th>Expect this</th></tr></thead><tbody><tr><td>The same lead again</td><td>REPEAT_LEAD in Audit, no Telegram message</td></tr><tr><td>A new email, then press Decline</td><td>DECLINED in the sheet, no Gmail draft</td></tr><tr><td>A new email with the message “Buy our SEO services”</td><td>A low score and COLD. The AI decides, so check the score.</td></tr><tr><td>A lead without an email</td><td>A 400 error: “email is missing or not valid”</td></tr><tr><td>Any lead with a wrong key</td><td>A 403 error, and no run appears</td></tr></tbody></table>
+<table class="stack"><thead><tr><th>Send this</th><th>Expect this</th></tr></thead><tbody><tr><td>The same lead again</td><td>A Telegram message with the new text, and a second row in Leads marked REPEAT_LEAD. No approval buttons, and no AI is used.</td></tr><tr><td>A new email, then press Decline</td><td>DECLINED in the sheet, no Gmail draft</td></tr><tr><td>A new email with the message “Buy our SEO services”</td><td>A low score and COLD. The AI decides, so check the score.</td></tr><tr><td>A lead without an email</td><td>A 400 error: “email is missing or not valid”</td></tr><tr><td>Any lead with a wrong key</td><td>A 403 error, and no run appears</td></tr></tbody></table>
 <h3 id="problems">The most likely problems</h3>
 <table class="stack"><thead><tr><th>What you see</th><th>Why</th><th>Fix</th></tr></thead><tbody><tr><td><b>403</b> “Authorization data is wrong!”</td><td>The key or header name does not match</td><td>Use the header <code>x-api-key</code> and the same value as in the Lead webhook key credential.</td></tr><tr><td><b>401</b> or “invalid_grant” from Google</td><td>The Google sign-in expired or was removed</td><td>Open the Google credential and sign in again. If it returns every 7 days, your Google app is External and in Testing; make a Personal one.</td></tr><tr><td><b>429</b> or “Quota exceeded” from Gemini</td><td>The free limit is used up</td><td>Nothing to do at first: n8n retries, then uses Gemma. If both fail, you get a review alert and the lead is still saved. Daily limits reset at midnight Pacific time.</td></tr><tr><td>The run stops after <b>Find Earlier Leads</b></td><td>No earlier row was found, and the node sent nothing on</td><td>Open that node, Settings tab, and switch on Always Output Data.</td></tr><tr><td><b>404</b> “not registered”</td><td>You used the test address without pressing Execute, or the live one before publishing</td><td>Press Execute first, or publish and drop <code>-test</code> from the address.</td></tr><tr><td>Telegram shows no buttons, or says the button URL is wrong</td><td>n8n does not know its public address</td><td>Check WEBHOOK_URL in docker-compose.yml, then run <code>docker compose up -d</code> again. Check <code>tailscale funnel status</code>.</td></tr><tr><td>“Column names were updated” or missing columns</td><td>A sheet header was changed</td><td>Restore the header line from Step G exactly.</td></tr></tbody></table>
 <h3>Replay a failed run from the step that broke</h3>
@@ -3461,7 +3727,7 @@ Invoke-RestMethod -Method Post `
   &quot;active&quot;: false
 }</code></pre></div></div></li><li class="tick"><input type="checkbox" id="gflow-2"><label for="gflow-2">Open <b>Settings</b>. Fill in your sheet ID, the same one as in the lead qualifier, and the exact tab name.</label></li><li class="tick"><input type="checkbox" id="gflow-3"><label for="gflow-3">Open <b>Read Form Answers</b>, <b>Send To Lead Qualifier</b> and <b>Mark The Answer</b>, and check that Credential is filled in.</label></li><li class="tick"><input type="checkbox" id="gflow-4"><label for="gflow-4">Fill in your form once, then press <b>Execute</b> in n8n. The n8n_status cell should change to SENT, and Telegram should ask you about the lead.</label></li><li class="tick"><input type="checkbox" id="gflow-5"><label for="gflow-5">Press <b>Publish</b>. Then share the form link, or use Send in Google Forms to put the form on your website.</label></li></ul>
 <h3>What n8n_status tells you</h3>
-<table class="stack"><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td>Empty</td><td>Not picked up yet. It is checked every 10 minutes while n8n is on.</td></tr><tr><td>SENT LEAD-…</td><td>Passed to the lead qualifier. The number matches the Leads tab.</td></tr><tr><td>NOT VALID</td><td>The email or message is missing or wrong. To try again, correct the row and clear this cell.</td></tr><tr><td>WILL RETRY: publish the lead qualifier</td><td>The lead qualifier is not published. It tries again by itself.</td></tr><tr><td>WILL RETRY: wrong webhook key</td><td>Pick the Lead webhook key credential in Send To Lead Qualifier.</td></tr></tbody></table>
+<table class="stack"><thead><tr><th>Status</th><th>Meaning</th></tr></thead><tbody><tr><td>Empty</td><td>Not picked up yet. It is checked every 10 minutes while n8n is on.</td></tr><tr><td>SENT LEAD-…</td><td>Passed to the lead qualifier. The number matches the Leads tab. A second message from the same person is there too, marked REPEAT_LEAD.</td></tr><tr><td>NOT VALID</td><td>The email or message is missing or wrong. To try again, correct the row and clear this cell.</td></tr><tr><td>WILL RETRY: publish the lead qualifier</td><td>The lead qualifier is not published. It tries again by itself.</td></tr><tr><td>WILL RETRY: wrong webhook key</td><td>Pick the Lead webhook key credential in Send To Lead Qualifier.</td></tr></tbody></table>
 <h3>Good to know</h3><ul>
 <li><b>It works through a backlog slowly.</b> It sends up to 10 answers every 10 minutes, 6 seconds apart, to stay inside Gemini’s limit per minute.</li>
 <li><b>Only the form is safe while the PC is off.</b> Leads sent straight to the webhook address still need the PC to be on.</li>

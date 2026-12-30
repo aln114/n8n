@@ -11,9 +11,9 @@
         -120
       ],
       "parameters": {
-        "content": "## 1_INGESTION\nReceives the lead, checks it, and skips people who already wrote in the last 30 days.\n**Start here:** open **Settings** and fill in your own values.",
+        "content": "## 1_INGESTION\nReceives the lead and checks it. If the same person wrote in the last 30 days, the new message is saved and sent to you, without AI.\n**Start here:** open **Settings** and fill in your own values.",
         "height": 760,
-        "width": 1960,
+        "width": 2400,
         "color": 4
       }
     },
@@ -23,7 +23,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1920,
+        2360,
         -120
       ],
       "parameters": {
@@ -39,7 +39,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2720,
+        3160,
         -120
       ],
       "parameters": {
@@ -55,7 +55,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3460,
+        3900,
         -120
       ],
       "parameters": {
@@ -316,7 +316,7 @@
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "// Compares the new lead with rows already in the sheet.\n// An empty sheet gives one empty item, so rows without an email are ignored.\nconst lead = $('Clean And Check Lead').first().json;\nconst days = Number($('Settings').first().json.repeat_days) || 30;\nconst cutoff = Date.now() - days * 24 * 60 * 60 * 1000;\n\nconst earlier = $input.all()\n  .map((item) => item.json)\n  .filter((row) => String(row?.email ?? '').toLowerCase() === lead.email)\n  .filter((row) => new Date(row.received_at).getTime() >= cutoff);\n\nreturn [{ json: { ...lead, is_repeat: earlier.length > 0, earlier_lead_id: earlier[0]?.lead_id ?? '' } }];"
+        "jsCode": "// Compares the new lead with rows already in the sheet.\n// An empty sheet gives one empty item, so rows without an email are ignored.\nconst lead = $('Clean And Check Lead').first().json;\nconst days = Number($('Settings').first().json.repeat_days) || 30;\nconst cutoff = Date.now() - days * 24 * 60 * 60 * 1000;\n\nconst earlier = $input.all()\n  .map((item) => item.json)\n  .filter((row) => String(row?.email ?? '').toLowerCase() === lead.email)\n  // Repeat messages don't count, so the 30 days run from the first message.\n  .filter((row) => row.status !== 'REPEAT_LEAD')\n  .filter((row) => new Date(row.received_at).getTime() >= cutoff);\n\n// Telegram treats _ * ` [ as formatting, so put a backslash before them.\nconst tg = (value, max) => String(value ?? '').slice(0, max).replace(/([_*`\\[])/g, '\\\\$1');\n\nreturn [{ json: {\n  ...lead,\n  is_repeat: earlier.length > 0,\n  earlier_lead_id: earlier[0]?.lead_id ?? '',\n  tg: {\n    name: tg(lead.name || 'No name', 100),\n    email: tg(lead.email, 200),\n    company: tg(lead.company || 'No company', 150),\n    message: tg(lead.message, 1500),\n  },\n} }];"
       }
     },
     {
@@ -354,12 +354,198 @@
       }
     },
     {
+      "id": "48442436-6ab8-5000-8456-ed3728cb62a2",
+      "name": "Save Repeat Message",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1740,
+        420
+      ],
+      "parameters": {
+        "resource": "sheet",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "mode": "id",
+          "value": "={{ $('Settings').first().json.google_sheet_id }}"
+        },
+        "sheetName": {
+          "__rl": true,
+          "mode": "name",
+          "value": "Leads"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "lead_id": "={{ $json.lead_id }}",
+            "received_at": "={{ $json.received_at }}",
+            "name": "={{ $json.name }}",
+            "email": "={{ $json.email }}",
+            "phone": "={{ $json.phone }}",
+            "company": "={{ $json.company }}",
+            "message": "={{ $json.message }}",
+            "source": "={{ $json.source }}",
+            "reason": "={{ 'Same person as ' + $json.earlier_lead_id }}",
+            "status": "REPEAT_LEAD",
+            "updated_at": "={{ $now.toISO() }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "lead_id",
+              "displayName": "lead_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "received_at",
+              "displayName": "received_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "name",
+              "displayName": "name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "company",
+              "displayName": "company",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "message",
+              "displayName": "message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "source",
+              "displayName": "source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "reason",
+              "displayName": "reason",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "updated_at",
+              "displayName": "updated_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {
+          "cellFormat": "RAW"
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
+      "id": "7060dcb8-f43f-51d1-b014-800bc133f0f6",
+      "name": "Send Repeat Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.3,
+      "position": [
+        1960,
+        420
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
+        "text": "=*Another message from someone who already wrote*\n{{ $('Check For Repeat Lead').first().json.tg.name }} · {{ $('Check For Repeat Lead').first().json.tg.company }}\n{{ $('Check For Repeat Lead').first().json.tg.email }}\n\n{{ $('Check For Repeat Lead').first().json.tg.message }}\n\nEarlier lead: {{ $('Check For Repeat Lead').first().json.earlier_lead_id }}. No AI reply was drafted, so please answer it yourself.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      },
+      "webhookId": "042e56a6-bf3c-519c-a743-fe2144370b67",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
       "id": "f269b7c3-c10e-5e7f-8cfc-63de6c64ffd5",
       "name": "Log Repeat Lead",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        1740,
+        2180,
         420
       ],
       "parameters": {
@@ -379,9 +565,9 @@
           "mappingMode": "defineBelow",
           "value": {
             "time": "={{ $now.toISO() }}",
-            "lead_id": "={{ $json.lead_id }}",
+            "lead_id": "={{ $('Check For Repeat Lead').first().json.lead_id }}",
             "event": "REPEAT_LEAD",
-            "detail": "={{ 'Same email as ' + $json.earlier_lead_id }}",
+            "detail": "={{ 'Same person as ' + $('Check For Repeat Lead').first().json.earlier_lead_id }}",
             "execution_id": "={{ $execution.id }}"
           },
           "matchingColumns": [],
@@ -455,7 +641,7 @@
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
       "position": [
-        1980,
+        2420,
         200
       ],
       "parameters": {
@@ -484,7 +670,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1.2,
       "position": [
-        1960,
+        2400,
         440
       ],
       "parameters": {
@@ -506,7 +692,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1.2,
       "position": [
-        2100,
+        2540,
         440
       ],
       "parameters": {
@@ -528,7 +714,7 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        2240,
+        2680,
         440
       ],
       "parameters": {
@@ -543,7 +729,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2320,
+        2760,
         200
       ],
       "parameters": {
@@ -558,7 +744,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        2540,
+        2980,
         200
       ],
       "parameters": {
@@ -754,7 +940,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
-        2800,
+        3240,
         184
       ],
       "parameters": {
@@ -823,7 +1009,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.3,
       "position": [
-        3040,
+        3480,
         60
       ],
       "parameters": {
@@ -870,7 +1056,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        3260,
+        3700,
         60
       ],
       "parameters": {
@@ -904,7 +1090,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.3,
       "position": [
-        3520,
+        3960,
         -40
       ],
       "parameters": {
@@ -934,7 +1120,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.3,
       "position": [
-        3740,
+        4180,
         -40
       ],
       "parameters": {
@@ -964,7 +1150,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        3960,
+        4400,
         -40
       ],
       "parameters": {
@@ -995,7 +1181,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        3740,
+        4180,
         180
       ],
       "parameters": {
@@ -1026,7 +1212,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        4200,
+        4640,
         60
       ],
       "parameters": {
@@ -1104,7 +1290,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.3,
       "position": [
-        3520,
+        3960,
         560
       ],
       "parameters": {
@@ -1134,7 +1320,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        4440,
+        4880,
         300
       ],
       "parameters": {
@@ -1392,7 +1578,7 @@
         ],
         [
           {
-            "node": "Log Repeat Lead",
+            "node": "Save Repeat Message",
             "type": "main",
             "index": 0
           }
@@ -1602,6 +1788,28 @@
           {
             "node": "Qualify Lead With AI",
             "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Repeat Message": {
+      "main": [
+        [
+          {
+            "node": "Send Repeat Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send Repeat Alert": {
+      "main": [
+        [
+          {
+            "node": "Log Repeat Lead",
+            "type": "main",
             "index": 0
           }
         ]
