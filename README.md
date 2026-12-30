@@ -1,11 +1,12 @@
 # Free AI lead qualifier with n8n
 
-[n8n](https://n8n.io) is a tool that connects your apps so they do repetitive work for you. This project is a beginner guide and four ready-made workflows that run on your own Windows PC using free tools. No coding is needed.
+[n8n](https://n8n.io) is a tool that connects your apps so they do repetitive work for you. This project is a beginner guide and five ready-made workflows that run on your own Windows PC using free tools. No coding is needed.
 
-1. **Lead qualifier:** someone fills in your contact form, and AI scores the lead and drafts a reply. You approve it in Telegram, and the reply waits in your Gmail drafts. Every lead is saved to a Google Sheet.
+1. **Lead qualifier:** someone fills in your contact form, and AI scores the lead and drafts a reply. You approve it in Telegram, and the reply waits in your Gmail drafts. Every lead is saved to a Google Sheet first, so a power cut or an AI problem doesn't lose it.
 2. **Workflow builder:** type what you want in plain words. It makes a new n8n workflow and lists what you need to add or change.
 3. **Tiny first workflow:** a practice run that needs no accounts, so you can see n8n work on day one.
 4. **Google Form leads:** people fill in a free Google Form at any hour, and n8n picks up the answers when your PC is on.
+5. **Daily summary:** one Telegram message a day with the leads that still need you.
 
 ![The lead qualifier workflow in n8n](lead-qualifier/guide/canvas.jpg)
 
@@ -36,6 +37,7 @@ You don't need a payment card. The workflows run only while your PC is on. With 
 | [`lead-qualifier.workflow.json`](lead-qualifier/lead-qualifier.workflow.json) | The workflow to import into n8n |
 | [`first-workflow.json`](lead-qualifier/first-workflow.json) | The tiny practice workflow |
 | [`google-form-leads.workflow.json`](lead-qualifier/google-form-leads.workflow.json) | Picks up answers from a Google Form |
+| [`daily-summary.workflow.json`](lead-qualifier/daily-summary.workflow.json) | Tells you once a day which leads still need you |
 | [`docker-compose.yml`](lead-qualifier/docker-compose.yml) | Starts n8n on your PC |
 | [`start-n8n.cmd`](lead-qualifier/start-n8n.cmd), [`stop-n8n.cmd`](lead-qualifier/stop-n8n.cmd) | Double-click to start or stop n8n |
 | [`backup-n8n.cmd`](lead-qualifier/backup-n8n.cmd), [`restore-n8n.cmd`](lead-qualifier/restore-n8n.cmd) | Save everything in n8n, or put a backup back |
@@ -45,6 +47,9 @@ You don't need a payment card. The workflows run only while your PC is on. With 
 | [`how-to-use.txt`](workflow-builder/how-to-use.txt) | How to set it up and use it |
 | **`handoff/`** | |
 | [`gemini-handoff.md`](handoff/gemini-handoff.md) | Project notes for continuing the work with another AI assistant |
+| **For people who change the files** | |
+| [`tests/run_tests.py`](tests/run_tests.py) | Runs the workflows in a real n8n with stand-ins for Google, Telegram and Gemini |
+| [`tools/build.py`](tools/build.py) | Copies the changed files into the guide and rebuilds the PDF and the zip |
 
 ## Good to know
 

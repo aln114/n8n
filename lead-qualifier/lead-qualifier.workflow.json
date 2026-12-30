@@ -11,9 +11,9 @@
         -120
       ],
       "parameters": {
-        "content": "## 1_INGESTION\nReceives the lead and checks it. If the same person wrote in the last 30 days, the new message is saved and sent to you, without AI.\n**Start here:** open **Settings** and fill in your own values.",
+        "content": "## 1_INGESTION\nChecks the lead and saves it straight away. If the same person wrote in the last 30 days, you get the new message, without AI.\n**Start here:** open **Settings** and fill in your own values.",
         "height": 760,
-        "width": 2400,
+        "width": 2620,
         "color": 4
       }
     },
@@ -23,7 +23,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2360,
+        2580,
         -120
       ],
       "parameters": {
@@ -39,7 +39,7 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3160,
+        3380,
         -120
       ],
       "parameters": {
@@ -55,11 +55,11 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        3900,
+        4120,
         -120
       ],
       "parameters": {
-        "content": "## 4_OUTPUT_AUDIT\nSaves a Gmail draft (never sends), updates the sheet and writes the audit log.",
+        "content": "## 4_OUTPUT_AUDIT\nSaves a Gmail draft (never sends), updates the sheet and writes the audit log. If you miss a lead, it tells you.",
         "height": 860,
         "width": 1200,
         "color": 6
@@ -75,7 +75,7 @@
         780
       ],
       "parameters": {
-        "content": "## 5_ERROR_HANDLING\nRuns by itself when any step above fails and messages you.\nPaste your chat ID in **Build Error Message** too.",
+        "content": "## 5_ERROR_HANDLING\nRuns by itself when any step above fails and messages you.\nIt takes your chat ID from **Settings**.",
         "height": 380,
         "width": 760,
         "color": 7
@@ -262,12 +262,54 @@
       }
     },
     {
+      "id": "abed6aa3-8e92-5c2a-b630-5a28126e25ef",
+      "name": "Save Lead",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1100,
+        200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Settings').first().json.google_sheet_id }}/values/Leads!A1:append",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "valueInputOption",
+              "value": "RAW"
+            },
+            {
+              "name": "insertDataOption",
+              "value": "INSERT_ROWS"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[\n  $json.lead_id,\n  $json.received_at,\n  $json.name,\n  $json.email,\n  $json.phone,\n  $json.company,\n  $json.message,\n  $json.source,\n  '',\n  '',\n  '',\n  'NEW',\n  '',\n  '',\n  $now.toISO()\n]] }) }}",
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "",
+          "name": "Google Sheets account"
+        }
+      },
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
       "id": "4f90cf47-621e-5214-b892-16c06cccea39",
       "name": "Find Earlier Leads",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        1100,
+        1320,
         200
       ],
       "parameters": {
@@ -310,13 +352,13 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1320,
+        1540,
         200
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "// Compares the new lead with rows already in the sheet.\n// An empty sheet gives one empty item, so rows without an email are ignored.\nconst lead = $('Clean And Check Lead').first().json;\nconst days = Number($('Settings').first().json.repeat_days) || 30;\nconst cutoff = Date.now() - days * 24 * 60 * 60 * 1000;\n\nconst earlier = $input.all()\n  .map((item) => item.json)\n  .filter((row) => String(row?.email ?? '').toLowerCase() === lead.email)\n  // Repeat messages don't count, so the 30 days run from the first message.\n  .filter((row) => row.status !== 'REPEAT_LEAD')\n  .filter((row) => new Date(row.received_at).getTime() >= cutoff);\n\n// Telegram treats _ * ` [ as formatting, so put a backslash before them.\nconst tg = (value, max) => String(value ?? '').slice(0, max).replace(/([_*`\\[])/g, '\\\\$1');\n\nreturn [{ json: {\n  ...lead,\n  is_repeat: earlier.length > 0,\n  earlier_lead_id: earlier[0]?.lead_id ?? '',\n  tg: {\n    name: tg(lead.name || 'No name', 100),\n    email: tg(lead.email, 200),\n    company: tg(lead.company || 'No company', 150),\n    message: tg(lead.message, 1500),\n  },\n} }];"
+        "jsCode": "// Compares the new lead with the other rows of the same person.\nconst lead = $('Clean And Check Lead').first().json;\nconst days = Number($('Settings').first().json.repeat_days) || 30;\nconst cutoff = Date.now() - days * 24 * 60 * 60 * 1000;\n\nconst rows = $input.all()\n  .map((item) => item.json)\n  .filter((row) => String(row?.email ?? '').toLowerCase() === lead.email);\n\n// The lead was saved one step ago, so it must be here.\nconst mine = rows.find((row) => row.lead_id === lead.lead_id);\nif (!mine) throw new Error('The new lead was not found in the Leads tab. Paste the Leads heading line from the guide into cell A1 again.');\n\nconst time = (row) => new Date(row.received_at).getTime();\nconst earlier = rows\n  .filter((row) => row.lead_id !== lead.lead_id)\n  // Repeat messages don't count, so the 30 days run from the first message.\n  .filter((row) => row.status !== 'REPEAT_LEAD')\n  .filter((row) => time(row) >= cutoff)\n  // Two copies can arrive in the same second. The one higher in the sheet is the first.\n  .filter((row) => row.row_number < mine.row_number || time(row) < time(lead) - 60000);\n\n// Telegram treats _ * ` [ as formatting, so put a backslash before them.\nconst tg = (value, max) => String(value ?? '').slice(0, max).replace(/([_*`\\[])/g, '\\\\$1');\n\nreturn [{ json: {\n  ...lead,\n  is_repeat: earlier.length > 0,\n  earlier_lead_id: earlier[0]?.lead_id ?? '',\n  tg: {\n    name: tg(lead.name || 'No name', 100),\n    email: tg(lead.email, 200),\n    phone: tg(lead.phone || 'no phone number', 40),\n    company: tg(lead.company || 'No company', 150),\n    message: tg(lead.message, 1500),\n  },\n} }];"
       }
     },
     {
@@ -325,7 +367,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1540,
+        1760,
         200
       ],
       "parameters": {
@@ -354,17 +396,17 @@
       }
     },
     {
-      "id": "48442436-6ab8-5000-8456-ed3728cb62a2",
-      "name": "Save Repeat Message",
+      "id": "2426c6b2-712e-5895-a084-6c94a447d908",
+      "name": "Mark Repeat Message",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        1740,
+        1960,
         420
       ],
       "parameters": {
         "resource": "sheet",
-        "operation": "append",
+        "operation": "update",
         "documentId": {
           "__rl": true,
           "mode": "id",
@@ -379,85 +421,17 @@
           "mappingMode": "defineBelow",
           "value": {
             "lead_id": "={{ $json.lead_id }}",
-            "received_at": "={{ $json.received_at }}",
-            "name": "={{ $json.name }}",
-            "email": "={{ $json.email }}",
-            "phone": "={{ $json.phone }}",
-            "company": "={{ $json.company }}",
-            "message": "={{ $json.message }}",
-            "source": "={{ $json.source }}",
             "reason": "={{ 'Same person as ' + $json.earlier_lead_id }}",
             "status": "REPEAT_LEAD",
             "updated_at": "={{ $now.toISO() }}"
           },
-          "matchingColumns": [],
+          "matchingColumns": [
+            "lead_id"
+          ],
           "schema": [
             {
               "id": "lead_id",
               "displayName": "lead_id",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "received_at",
-              "displayName": "received_at",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "name",
-              "displayName": "name",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "email",
-              "displayName": "email",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "phone",
-              "displayName": "phone",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "company",
-              "displayName": "company",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "message",
-              "displayName": "message",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "source",
-              "displayName": "source",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -515,14 +489,14 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.3,
       "position": [
-        1960,
+        2180,
         420
       ],
       "parameters": {
         "resource": "message",
         "operation": "sendMessage",
         "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
-        "text": "=*Another message from someone who already wrote*\n{{ $('Check For Repeat Lead').first().json.tg.name }} · {{ $('Check For Repeat Lead').first().json.tg.company }}\n{{ $('Check For Repeat Lead').first().json.tg.email }}\n\n{{ $('Check For Repeat Lead').first().json.tg.message }}\n\nEarlier lead: {{ $('Check For Repeat Lead').first().json.earlier_lead_id }}. No AI reply was drafted, so please answer it yourself.",
+        "text": "=*Another message from someone who already wrote*\n{{ $('Check For Repeat Lead').first().json.tg.name }} · {{ $('Check For Repeat Lead').first().json.tg.company }}\n{{ $('Check For Repeat Lead').first().json.tg.email }} · {{ $('Check For Repeat Lead').first().json.tg.phone }}\n\n{{ $('Check For Repeat Lead').first().json.tg.message }}\n\nEarlier lead: {{ $('Check For Repeat Lead').first().json.earlier_lead_id }}. No AI reply was drafted, so please answer it yourself.",
         "additionalFields": {
           "appendAttribution": false
         }
@@ -540,90 +514,36 @@
       "waitBetweenTries": 5000
     },
     {
-      "id": "f269b7c3-c10e-5e7f-8cfc-63de6c64ffd5",
+      "id": "8f862db2-fcf5-59e1-bf98-927857f394f7",
       "name": "Log Repeat Lead",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
       "position": [
-        2180,
+        2400,
         420
       ],
       "parameters": {
-        "resource": "sheet",
-        "operation": "append",
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ $('Settings').first().json.google_sheet_id }}"
-        },
-        "sheetName": {
-          "__rl": true,
-          "mode": "name",
-          "value": "Audit"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "time": "={{ $now.toISO() }}",
-            "lead_id": "={{ $('Check For Repeat Lead').first().json.lead_id }}",
-            "event": "REPEAT_LEAD",
-            "detail": "={{ 'Same person as ' + $('Check For Repeat Lead').first().json.earlier_lead_id }}",
-            "execution_id": "={{ $execution.id }}"
-          },
-          "matchingColumns": [],
-          "schema": [
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Settings').first().json.google_sheet_id }}/values/Audit!A1:append",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
             {
-              "id": "time",
-              "displayName": "time",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
+              "name": "valueInputOption",
+              "value": "RAW"
             },
             {
-              "id": "lead_id",
-              "displayName": "lead_id",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "event",
-              "displayName": "event",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "detail",
-              "displayName": "detail",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "execution_id",
-              "displayName": "execution_id",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
+              "name": "insertDataOption",
+              "value": "INSERT_ROWS"
             }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
+          ]
         },
-        "options": {
-          "cellFormat": "RAW"
-        }
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[\n  $now.toISO(),\n  $('Check For Repeat Lead').first().json.lead_id,\n  'REPEAT_LEAD',\n  'Same person as ' + $('Check For Repeat Lead').first().json.earlier_lead_id,\n  $execution.id\n]] }) }}",
+        "options": {}
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -641,7 +561,7 @@
       "type": "@n8n/n8n-nodes-langchain.chainLlm",
       "typeVersion": 1.9,
       "position": [
-        2420,
+        2640,
         200
       ],
       "parameters": {
@@ -670,7 +590,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1.2,
       "position": [
-        2400,
+        2620,
         440
       ],
       "parameters": {
@@ -692,7 +612,7 @@
       "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
       "typeVersion": 1.2,
       "position": [
-        2540,
+        2760,
         440
       ],
       "parameters": {
@@ -714,7 +634,7 @@
       "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
       "typeVersion": 1.3,
       "position": [
-        2680,
+        2900,
         440
       ],
       "parameters": {
@@ -729,27 +649,27 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2760,
+        2980,
         200
       ],
       "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "// Never trust the AI blindly: check its answer, then decide the route in code.\nconst lead = $('Check For Repeat Lead').first().json;\nconst cfg = $('Settings').first().json;\nconst answer = $input.first()?.json?.output ?? {};\n\nconst score = Number(answer.score);\nconst usable = answer.score != null && Number.isFinite(score) && score >= 0 && score <= 100\n  && Boolean(answer.email_subject) && Boolean(answer.email_body);\n\nlet status = 'NEEDS_REVIEW';\nif (usable) status = score >= Number(cfg.qualify_score) ? 'WAITING_APPROVAL' : 'COLD';\n\nconst greeting = lead.name ? `Hi ${lead.name},` : 'Hello,';\nconst email_body = usable\n  ? `${greeting}\\n\\n${answer.email_body}\\n\\nBest regards,\\n${cfg.my_name}\\n${cfg.my_company}`\n  : '';\n\n// Telegram treats _ * ` [ as formatting, so put a backslash before them.\nconst tg = (value, max) => String(value ?? '').slice(0, max).replace(/([_*`\\[])/g, '\\\\$1');\n\nreturn [{ json: {\n  ...lead,\n  status,\n  score: usable ? Math.round(score) : '',\n  reason: usable ? String(answer.reason ?? '') : 'The AI gave no usable answer. Please check this lead yourself.',\n  summary: usable ? String(answer.summary ?? '') : '',\n  email_subject: usable ? String(answer.email_subject).replace(/[\\r\\n]+/g, ' ') : '',\n  email_body,\n  tg: {\n    name: tg(lead.name || 'No name', 100),\n    email: tg(lead.email, 200),\n    company: tg(lead.company || 'No company', 150),\n    message: tg(lead.message, 600),\n    reason: tg(usable ? answer.reason : 'The AI gave no usable answer.', 300),\n    subject: tg(answer.email_subject, 200),\n    draft: tg(email_body, 1800),\n  },\n} }];"
+        "jsCode": "// Never trust the AI blindly: check its answer, then decide the route in code.\nconst lead = $('Check For Repeat Lead').first().json;\nconst cfg = $('Settings').first().json;\nconst answer = $input.first()?.json?.output ?? {};\n\nconst score = Number(answer.score);\nconst usable = answer.score != null && Number.isFinite(score) && score >= 0 && score <= 100\n  && Boolean(answer.email_subject) && Boolean(answer.email_body);\n\nlet status = 'NEEDS_REVIEW';\nif (usable) status = score >= Number(cfg.qualify_score) ? 'WAITING_APPROVAL' : 'COLD';\n\nconst greeting = lead.name ? `Hi ${lead.name},` : 'Hello,';\nconst email_body = usable\n  ? `${greeting}\\n\\n${answer.email_body}\\n\\nBest regards,\\n${cfg.my_name}\\n${cfg.my_company}`\n  : '';\n\n// Telegram treats _ * ` [ as formatting, so put a backslash before them.\nconst tg = (value, max) => String(value ?? '').slice(0, max).replace(/([_*`\\[])/g, '\\\\$1');\n\nreturn [{ json: {\n  ...lead,\n  status,\n  score: usable ? Math.round(score) : '',\n  reason: usable ? String(answer.reason ?? '') : 'The AI gave no usable answer. Please check this lead yourself.',\n  summary: usable ? String(answer.summary ?? '') : '',\n  email_subject: usable ? String(answer.email_subject).replace(/[\\r\\n]+/g, ' ') : '',\n  email_body,\n  tg: {\n    name: tg(lead.name || 'No name', 100),\n    email: tg(lead.email, 200),\n    phone: tg(lead.phone || 'no phone number', 40),\n    company: tg(lead.company || 'No company', 150),\n    message: tg(lead.message, 600),\n    reason: tg(usable ? answer.reason : 'The AI gave no usable answer.', 300),\n    subject: tg(answer.email_subject, 200),\n    draft: tg(email_body, 1800),\n  },\n} }];"
       }
     },
     {
-      "id": "a23b2a3c-8eac-5513-971c-956bfdee948f",
-      "name": "Save Lead",
+      "id": "5ebe39e9-ee7a-5868-95ab-927bffb743a0",
+      "name": "Save AI Result",
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        2980,
+        3200,
         200
       ],
       "parameters": {
         "resource": "sheet",
-        "operation": "append",
+        "operation": "update",
         "documentId": {
           "__rl": true,
           "mode": "id",
@@ -764,13 +684,6 @@
           "mappingMode": "defineBelow",
           "value": {
             "lead_id": "={{ $json.lead_id }}",
-            "received_at": "={{ $json.received_at }}",
-            "name": "={{ $json.name }}",
-            "email": "={{ $json.email }}",
-            "phone": "={{ $json.phone }}",
-            "company": "={{ $json.company }}",
-            "message": "={{ $json.message }}",
-            "source": "={{ $json.source }}",
             "score": "={{ $json.score }}",
             "reason": "={{ $json.reason }}",
             "summary": "={{ $json.summary }}",
@@ -779,74 +692,13 @@
             "email_body": "={{ $json.email_body }}",
             "updated_at": "={{ $now.toISO() }}"
           },
-          "matchingColumns": [],
+          "matchingColumns": [
+            "lead_id"
+          ],
           "schema": [
             {
               "id": "lead_id",
               "displayName": "lead_id",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "received_at",
-              "displayName": "received_at",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "name",
-              "displayName": "name",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "email",
-              "displayName": "email",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "phone",
-              "displayName": "phone",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "company",
-              "displayName": "company",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "message",
-              "displayName": "message",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "source",
-              "displayName": "source",
               "required": false,
               "defaultMatch": false,
               "display": true,
@@ -940,7 +792,7 @@
       "type": "n8n-nodes-base.switch",
       "typeVersion": 3.5,
       "position": [
-        3240,
+        3460,
         184
       ],
       "parameters": {
@@ -1009,14 +861,14 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.3,
       "position": [
-        3480,
+        3700,
         60
       ],
       "parameters": {
         "resource": "message",
         "operation": "sendAndWait",
         "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
-        "message": "=*New lead, score {{ $('Check AI Answer').first().json.score }}/100*\n{{ $('Check AI Answer').first().json.tg.name }} · {{ $('Check AI Answer').first().json.tg.company }}\n{{ $('Check AI Answer').first().json.tg.email }}\n\n*They wrote:*\n{{ $('Check AI Answer').first().json.tg.message }}\n\n*Why this score:*\n{{ $('Check AI Answer').first().json.tg.reason }}\n\n*Draft reply:* {{ $('Check AI Answer').first().json.tg.subject }}\n{{ $('Check AI Answer').first().json.tg.draft }}\n\nApprove to save this as a Gmail draft. Nothing is sent.",
+        "message": "=*New lead, score {{ $('Check AI Answer').first().json.score }}/100*\n{{ $('Check AI Answer').first().json.tg.name }} · {{ $('Check AI Answer').first().json.tg.company }}\n{{ $('Check AI Answer').first().json.tg.email }} · {{ $('Check AI Answer').first().json.tg.phone }}\n\n*They wrote:*\n{{ $('Check AI Answer').first().json.tg.message }}\n\n*Why this score:*\n{{ $('Check AI Answer').first().json.tg.reason }}\n\n*Draft reply:* {{ $('Check AI Answer').first().json.tg.subject }}\n{{ $('Check AI Answer').first().json.tg.draft }}\n\nApprove to save this as a Gmail draft. Nothing is sent.",
         "responseType": "approval",
         "approvalOptions": {
           "values": {
@@ -1056,7 +908,7 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        3700,
+        3920,
         60
       ],
       "parameters": {
@@ -1090,7 +942,7 @@
       "type": "n8n-nodes-base.gmail",
       "typeVersion": 2.3,
       "position": [
-        3960,
+        4180,
         -40
       ],
       "parameters": {
@@ -1120,7 +972,7 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.3,
       "position": [
-        4180,
+        4400,
         -40
       ],
       "parameters": {
@@ -1150,7 +1002,7 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        4400,
+        4620,
         -40
       ],
       "parameters": {
@@ -1176,12 +1028,76 @@
       }
     },
     {
+      "id": "9f3695cc-bb02-564b-8ba1-259af26cb3ee",
+      "name": "Did I Decline?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        4180,
+        180
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "f6da86e8-7670-5c20-b7f5-c291588970b0",
+              "leftValue": "={{ $json.data?.approved === false }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "3661f4c2-8042-5084-8d3c-abb2fd212fe5",
+      "name": "Send No Answer Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.3,
+      "position": [
+        4400,
+        320
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
+        "text": "=*A good lead is still waiting*\n{{ $('Check AI Answer').first().json.tg.name }} · {{ $('Check AI Answer').first().json.tg.company }}\n{{ $('Check AI Answer').first().json.tg.email }} · {{ $('Check AI Answer').first().json.tg.phone }}\n\nYou did not press a button in time, so no Gmail draft was made. The lead and the suggested reply are in your Leads tab:\nhttps://docs.google.com/spreadsheets/d/{{ $('Settings').first().json.google_sheet_id }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      },
+      "webhookId": "645cf48b-516d-58ae-abf7-302a0d319726",
+      "onError": "continueRegularOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
+    },
+    {
       "id": "e04cb11a-4bd0-5d97-9798-13d2ef69b997",
       "name": "Mark Not Approved",
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.5,
       "position": [
-        4180,
+        4620,
         180
       ],
       "parameters": {
@@ -1191,13 +1107,13 @@
             {
               "id": "cc987632-6015-58a7-847d-c42afc6af490",
               "name": "status",
-              "value": "={{ $json.data?.approved === false ? 'DECLINED' : 'NO_ANSWER' }}",
+              "value": "={{ $('Ask For Approval').first().json.data?.approved === false ? 'DECLINED' : 'NO_ANSWER' }}",
               "type": "string"
             },
             {
               "id": "4b1b7829-78fa-56ec-b5f1-ccf6532ab61a",
               "name": "detail",
-              "value": "={{ $json.data?.approved === false ? 'Declined in Telegram' : 'Nobody answered in time' }}",
+              "value": "={{ $('Ask For Approval').first().json.data?.approved === false ? 'Declined in Telegram' : 'Nobody answered in time' }}",
               "type": "string"
             }
           ]
@@ -1212,7 +1128,7 @@
       "type": "n8n-nodes-base.googleSheets",
       "typeVersion": 4.7,
       "position": [
-        4640,
+        4860,
         60
       ],
       "parameters": {
@@ -1290,14 +1206,14 @@
       "type": "n8n-nodes-base.telegram",
       "typeVersion": 1.3,
       "position": [
-        3960,
+        4180,
         560
       ],
       "parameters": {
         "resource": "message",
         "operation": "sendMessage",
         "chatId": "={{ $('Settings').first().json.telegram_chat_id }}",
-        "text": "=*Please check this lead yourself*\n{{ $('Check AI Answer').first().json.tg.name }} · {{ $('Check AI Answer').first().json.tg.company }}\n{{ $('Check AI Answer').first().json.tg.email }}\n\n{{ $('Check AI Answer').first().json.tg.message }}\n\n{{ $('Check AI Answer').first().json.tg.reason }}",
+        "text": "=*Please check this lead yourself*\n{{ $('Check AI Answer').first().json.tg.name }} · {{ $('Check AI Answer').first().json.tg.company }}\n{{ $('Check AI Answer').first().json.tg.email }} · {{ $('Check AI Answer').first().json.tg.phone }}\n\n{{ $('Check AI Answer').first().json.tg.message }}\n\n{{ $('Check AI Answer').first().json.tg.reason }}",
         "additionalFields": {
           "appendAttribution": false
         }
@@ -1315,90 +1231,36 @@
       "waitBetweenTries": 5000
     },
     {
-      "id": "baed153d-e57b-5053-a1ad-6e4b8775e9b8",
+      "id": "1c98dfaf-8cc7-5f24-b92e-21aa0038a2d1",
       "name": "Write Audit Log",
-      "type": "n8n-nodes-base.googleSheets",
-      "typeVersion": 4.7,
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
       "position": [
-        4880,
+        5100,
         300
       ],
       "parameters": {
-        "resource": "sheet",
-        "operation": "append",
-        "documentId": {
-          "__rl": true,
-          "mode": "id",
-          "value": "={{ $('Settings').first().json.google_sheet_id }}"
-        },
-        "sheetName": {
-          "__rl": true,
-          "mode": "name",
-          "value": "Audit"
-        },
-        "columns": {
-          "mappingMode": "defineBelow",
-          "value": {
-            "time": "={{ $now.toISO() }}",
-            "lead_id": "={{ $('Check AI Answer').first().json.lead_id }}",
-            "event": "={{ $json.status ?? $('Check AI Answer').first().json.status }}",
-            "detail": "={{ 'Score ' + ($('Check AI Answer').first().json.score === '' ? 'none' : $('Check AI Answer').first().json.score) + '. ' + $('Check AI Answer').first().json.reason }}",
-            "execution_id": "={{ $execution.id }}"
-          },
-          "matchingColumns": [],
-          "schema": [
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Settings').first().json.google_sheet_id }}/values/Audit!A1:append",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
             {
-              "id": "time",
-              "displayName": "time",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
+              "name": "valueInputOption",
+              "value": "RAW"
             },
             {
-              "id": "lead_id",
-              "displayName": "lead_id",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "event",
-              "displayName": "event",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "detail",
-              "displayName": "detail",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
-            },
-            {
-              "id": "execution_id",
-              "displayName": "execution_id",
-              "required": false,
-              "defaultMatch": false,
-              "display": true,
-              "type": "string",
-              "canBeUsedToMatch": true
+              "name": "insertDataOption",
+              "value": "INSERT_ROWS"
             }
-          ],
-          "attemptToConvertTypes": false,
-          "convertFieldsToString": false
+          ]
         },
-        "options": {
-          "cellFormat": "RAW"
-        }
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ values: [[\n  $now.toISO(),\n  $('Check AI Answer').first().json.lead_id,\n  $json.status ?? $('Check AI Answer').first().json.status,\n  'Score ' + ($('Check AI Answer').first().json.score === '' ? 'none' : $('Check AI Answer').first().json.score) + '. ' + $('Check AI Answer').first().json.reason,\n  $execution.id\n]] }) }}",
+        "options": {}
       },
       "credentials": {
         "googleSheetsOAuth2Api": {
@@ -1437,7 +1299,7 @@
             {
               "id": "6faf25ed-6072-50f1-a12b-8de3b2050797",
               "name": "telegram_chat_id",
-              "value": "PASTE_YOUR_TELEGRAM_CHAT_ID",
+              "value": "={{ $('Settings').params.assignments.assignments.find((row) => row.name === 'telegram_chat_id').value }}",
               "type": "string"
             },
             {
@@ -1538,7 +1400,7 @@
       "main": [
         [
           {
-            "node": "Find Earlier Leads",
+            "node": "Save Lead",
             "type": "main",
             "index": 0
           }
@@ -1578,7 +1440,7 @@
         ],
         [
           {
-            "node": "Save Repeat Message",
+            "node": "Mark Repeat Message",
             "type": "main",
             "index": 0
           }
@@ -1600,7 +1462,7 @@
       "main": [
         [
           {
-            "node": "Save Lead",
+            "node": "Save AI Result",
             "type": "main",
             "index": 0
           }
@@ -1611,7 +1473,7 @@
       "main": [
         [
           {
-            "node": "Route Lead",
+            "node": "Find Earlier Leads",
             "type": "main",
             "index": 0
           }
@@ -1665,7 +1527,7 @@
         ],
         [
           {
-            "node": "Mark Not Approved",
+            "node": "Did I Decline?",
             "type": "main",
             "index": 0
           }
@@ -1793,7 +1655,18 @@
         ]
       ]
     },
-    "Save Repeat Message": {
+    "Send Repeat Alert": {
+      "main": [
+        [
+          {
+            "node": "Log Repeat Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Repeat Message": {
       "main": [
         [
           {
@@ -1804,11 +1677,40 @@
         ]
       ]
     },
-    "Send Repeat Alert": {
+    "Save AI Result": {
       "main": [
         [
           {
-            "node": "Log Repeat Lead",
+            "node": "Route Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Did I Decline?": {
+      "main": [
+        [
+          {
+            "node": "Mark Not Approved",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send No Answer Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send No Answer Alert": {
+      "main": [
+        [
+          {
+            "node": "Mark Not Approved",
             "type": "main",
             "index": 0
           }

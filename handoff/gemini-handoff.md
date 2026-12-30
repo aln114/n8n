@@ -8,7 +8,7 @@ You are taking over as my lead technical collaborator on an ongoing project that
 
 ### Project Handoff Blueprint
 
-_Snapshot: 30 December 2026. Repo: https://github.com/aln114/n8n (public), commit `0bf9854`. Items marked **[review]** were found by reading the files while writing this handoff. They have not been reproduced in a running n8n. Updated later the same day: repeat messages are now saved and sent to Telegram, so the lead qualifier has 31 nodes. Files changed after the commit above are in the repo's newest commit._
+_Snapshot: 30 December 2026. Repo: https://github.com/aln114/n8n (public), commit `0bf9854`. Items marked **[review]** were found by reading the files while writing this handoff. They have not been reproduced in a running n8n. Updated later the same day: leads are saved before the AI runs, leads that arrive together no longer overwrite each other, unanswered approvals trigger a message, and there is a daily summary workflow. The lead qualifier now has 34 nodes. These changes came in on the branch `claude/project-thread-c12oc7`; check that its pull request is merged._
 
 #### 1. Project Overview & Goal
 
@@ -29,29 +29,41 @@ A free, self-hosted n8n kit for a Windows PC. Its main workflow takes a website 
 | Email | Gmail, **drafts only** |
 | Languages | n8n workflow JSON, JavaScript (Code nodes), Windows batch (`.cmd`), YAML, HTML/CSS (guide) |
 
-There is no custom backend, package manager, build step, CI or automated test suite.
+There is no custom backend, package manager or CI. `python3 tests/run_tests.py` runs the workflows in a real n8n in Docker, with stand-ins for Google, Telegram and Gemini. `python3 tools/build.py` copies changed files into the guide and rebuilds the PDF and zip. Both are for a developer machine (Linux, Docker, Node with Playwright), not for my PC.
 
-**Lead qualifier** (31 nodes, 5 phases marked with sticky notes):
+**Lead qualifier** (34 nodes, 5 phases marked with sticky notes):
 
 ```text
 1_INGESTION          Lead Webhook -> Settings -> Clean And Check Lead -> Is Lead Valid?
                        no  -> Reply 400 Bad Request (end)
-                       yes -> Reply 202 Accepted -> Find Earlier Leads -> Check For Repeat Lead -> Is New Lead?
-                                no  -> Save Repeat Message -> Send Repeat Alert -> Log Repeat Lead (end)
-2_ENRICH_AI                     yes -> Qualify Lead With AI -> Check AI Answer -> Save Lead -> Route Lead
+                       yes -> Reply 202 Accepted -> Save Lead (status NEW) -> Find Earlier Leads -> Check For Repeat Lead -> Is New Lead?
+                                no  -> Mark Repeat Message -> Send Repeat Alert -> Log Repeat Lead (end)
+2_ENRICH_AI                     yes -> Qualify Lead With AI -> Check AI Answer -> Save AI Result -> Route Lead
 3_DECISION_APPROVAL  WAITING_APPROVAL -> Ask For Approval (Telegram, waits up to 24 h) -> Approved?
 4_OUTPUT_AUDIT         yes -> Create Gmail Draft -> Tell Me Draft Is Ready -> Mark Draft Created -> Update Lead Status -> Write Audit Log
-                       no / no answer -> Mark Not Approved -> Update Lead Status -> Write Audit Log
+                       no -> Did I Decline?
+                                yes       -> Mark Not Approved -> Update Lead Status -> Write Audit Log
+                                no answer -> Send No Answer Alert -> Mark Not Approved -> (same)
                      COLD         -> Write Audit Log
                      NEEDS_REVIEW -> Send Review Alert -> Write Audit Log
 5_ERROR_HANDLING     When Something Fails (Error Trigger) -> Build Error Message -> Send Error Alert
 ```
 
-**Google Form leads** (7 nodes):
+`Save Lead`, `Log Repeat Lead` and `Write Audit Log` are HTTP Request nodes that call the Google Sheets `values:append` address with the Google Sheets credential. Do not change them back to the Google Sheets node: its Append reads the last row first and then writes, so in testing 3 of 4 leads that arrived together were overwritten.
+
+**Google Form leads** (10 nodes):
 
 ```text
 Every 10 Minutes -> Settings -> Read Form Answers -> Pick New Answers
   -> Send To Lead Qualifier (POST to the webhook above) -> Read The Reply -> Mark The Answer
+When Something Fails -> Build Error Message (at most one alert every 6 hours) -> Send Error Alert
+```
+
+**Daily summary** (10 nodes, no AI):
+
+```text
+Every Hour -> Settings -> Is It Time? -> Read Leads -> Build Summary -> Send Summary -> Remember It Was Sent
+When Something Fails -> Build Error Message -> Send Error Alert
 ```
 
 **Workflow builder** (12 nodes):
@@ -65,7 +77,7 @@ Chat trigger -> My Settings -> Node Catalog -> Design The Workflow (Gemini) -> C
 
 **First workflow** (4 nodes): form -> budget >= 1000? -> "Say Good Lead" or "Say Maybe Later". Needs no accounts.
 
-**Patterns:** one `Settings` node per workflow for user values; AI suggests, code decides the route, a human approves; save the lead before asking for approval; Google Sheets as an outage buffer for form leads; self-contained error branch.
+**Patterns:** one `Settings` node per workflow for user values; AI suggests, code decides the route, a human approves; save the lead before anything else; Google Sheets as an outage buffer for form leads; self-contained error branch.
 
 **Repository tree:**
 
@@ -77,6 +89,7 @@ aln114/n8n
 ├── lead-qualifier/
 │   ├── lead-qualifier.workflow.json      main workflow
 │   ├── google-form-leads.workflow.json   form intake
+│   ├── daily-summary.workflow.json       daily Telegram summary
 │   ├── first-workflow.json               practice workflow
 │   ├── docker-compose.yml                blank template
 │   ├── start-n8n.cmd / stop-n8n.cmd
@@ -84,7 +97,9 @@ aln114/n8n
 │   ├── copy-paste.txt                    all commands and sheet headings
 │   ├── n8n-lead-qualifier-guide.pdf      full guide
 │   ├── n8n-lead-qualifier-kit.zip        the file to share with others
-│   └── guide/                            index.html + 9 .jpg screenshots
+│   └── guide/                            index.html + 10 .jpg screenshots
+├── tests/run_tests.py                    tests in a real n8n
+├── tools/build.py                        rebuilds guide blocks, PDF and zip
 └── workflow-builder/
     ├── workflow-builder.json             207 KB, embeds the node catalog
     ├── how-to-use.txt
@@ -99,18 +114,20 @@ aln114/n8n
 - [x] Lead qualifier: header-key webhook, validation, 30-day repeat check (a repeat message is saved in `Leads` and sent to Telegram, without AI), AI score and draft, fallback model, Telegram approval, Gmail draft, Sheets log, audit log, failure alerts.
 - [x] Workflow builder: 48 supported node types, validation against n8n 3.7.6 definitions, automatic repair, setup checklist in the chat and on a sticky note inside the new workflow.
 - [x] Google Form intake, so form leads wait while the PC is off.
+- [x] Daily summary on Telegram: counts, and every lead that still needs me.
 - [x] Practice workflow that needs no accounts.
 - [x] Double-click start, stop, backup and restore scripts.
-- [x] Beginner guide (web page and PDF, Parts 1 to 9), `copy-paste.txt` and share zip.
+- [x] Beginner guide (web page and PDF, Parts 1 to 10), `copy-paste.txt` and share zip.
 - [x] Everything published to GitHub as blank templates and copied to `D:\Projects\n8n`.
 
 **Tested, and how**
 
 | Item | Evidence | Not tested |
 | --- | --- | --- |
-| Lead qualifier | Real n8n 3.7.6 with stand-ins for Google, Telegram and Gemini: approve, decline, no answer, repeat, cold, broken lead, wrong key, stranger pressing the button, unreadable AI answer, one or both models down, Gmail failure then retry | Real accounts |
+| Lead qualifier | Real n8n 3.7.6 with stand-ins for Google, Telegram and Gemini: approve, decline, no answer, repeat, the same lead three times at once, four people at once, a power cut, cold, broken lead, wrong key, stranger pressing the button, unreadable AI answer, one or both models down, Gmail failure then retry | Real accounts |
 | Workflow builder | Real n8n 3.7.6 with canned AI answers; two prompts also built by a small Gemma model | Real Gemini; running a generated workflow with real accounts |
 | Google Form leads | Real n8n 3.7.6 with a stand-in for Sheets | A real Google Form |
+| Daily summary | Real n8n 3.7.6 with stand-ins for Sheets and Telegram | Real accounts |
 | `.cmd` files | A program that imitates Windows, with a stand-in for Docker; the backup and restore steps also ran against a real n8n | A real Windows PC |
 | Docker, Tailscale and Google sign-in steps | Written from official documentation | Never clicked through |
 
@@ -125,7 +142,8 @@ aln114/n8n
 | Gmail draft, never auto-send | A human must check what AI writes | Automatic sending (possible variation, only if I ask) |
 | LLM Chain, not AI Agent, for scoring | No tools are needed; cheaper and more predictable | AI Agent for this step |
 | Code checks the AI answer and picks the route | Bad AI output goes to `NEEDS_REVIEW`, never becomes a score of 0 | Trusting the AI to route |
-| Save the lead before approval | A missed approval must not lose a lead | Saving only after approval |
+| Save the lead first, with status `NEW` | A power cut, AI problem or missed approval must not lose a lead | Saving after the AI or after approval |
+| Google adds each new row (`values:append`) | Leads arriving together must not overwrite each other | The Google Sheets node's Append row |
 | AI gets only company, source, email type and message | Google may use free-tier text | Sending name, email or phone fields. A lead can still type personal details in the message |
 | Repeat check before the AI call; I answer repeats myself | Saves quota, and I may already be talking to the person | Scoring repeats or drafting replies to them |
 | Cell format `RAW` in Sheets | Stops strangers injecting live formulas | User-entered cell format |
@@ -173,18 +191,18 @@ The project record does not say which alternatives to the workflow builder were 
 
 #### 6. Current State & Blockers
 
-**Right now:** all planned files are built and published. The last completed work was the three improvements (practice workflow, Google Form intake, double-click scripts). No feature is half-finished. This handoff was the only open task.
+**Right now:** all planned files are built and published. The last completed work was the reliability round of 30 December 2026: leads saved first, no overwritten rows, no-answer alerts, form error alerts, the daily summary, tests and a build script. No feature is half-finished. This handoff was the only open task.
 
 **Main blocker:** nothing has run for real. As of the last discussion, n8n was not installed on my PC. I said "not now" to installation and have not yet given the go-ahead. No accounts, credentials or sheet are known to be set up, and `docker-compose.yml` on the PC is still the blank template.
 
 **Known limits and rough edges**
 1. Direct webhook leads are lost while the PC is off or asleep. Google Form leads are not.
-2. Two identical leads arriving in the same second can both pass the repeat check. Planned fix: an n8n Data Table named `seen_leads`.
+2. **Fixed on 30 December 2026.** Two identical leads arriving together both passed the repeat check, and different leads arriving together overwrote each other. Each lead now gets its own row first, and the highest row counts as the first message.
 3. **Fixed on 30 December 2026.** A second message from the same email within 30 days used to be logged only as `REPEAT_LEAD`, without its text or an alert. Now the full message is saved in `Leads` with status `REPEAT_LEAD`, sent to Telegram, and logged in `Audit`. It gets no AI draft or approval buttons, so I answer it myself. The 30 days run from the first message.
-4. `Google Form Leads` has no error branch. After import, set the lead qualifier as its error workflow.
-5. The Telegram chat ID must be entered twice in the lead qualifier: in `Settings` and in `Build Error Message`.
+4. **Fixed on 30 December 2026.** `Google Form Leads` now has its own error branch, and answers without a usable email or message are marked `NOT VALID` instead of being skipped.
+5. **Fixed on 30 December 2026.** The Telegram chat ID is entered once per workflow, in `Settings`. After import, check that the three HTTP Request nodes have the Google Sheets credential, because n8n may leave it empty.
 6. The guide says to use `C:\n8n`; my real folder is `D:\Projects\n8n`.
-7. **[review]** There is no generator script for the guide, PDF or zip in the repo or shared files. Edit `guide/index.html` directly, then recreate the PDF and zip.
+7. After changing a workflow or the text in `guide/index.html`, run `python3 tools/build.py`. It updates the copies inside the guide and rebuilds the PDF and zip.
 8. **[review]** The repo's only and default branch is `claude/project-thread-9fhwx5`, not `main`, and there is no licence file.
 9. **[review]** `docker-compose.yml` is tracked by git, so `.gitignore` will not stop a filled-in copy from being uploaded.
 10. Free quotas are third-party readings from late 2026, not guarantees: Flash-Lite about 500 requests a day and 15 a minute, Gemini 3.8 Flash about 20 a day, Gemma about 14,400 a day. The builder and the lead qualifier share the Flash-Lite allowance. Check yours in AI Studio.
@@ -196,8 +214,8 @@ An online copy of the guide exists as a private page in my Claude account. Do no
 
 1. **Install and first run (needs my explicit go-ahead).** Install Docker Desktop, run `start-n8n.cmd` from `D:\Projects\n8n`, create the owner account, then import and run `first-workflow.json`. *Done when:* a budget of 5000 reaches `Say Good Lead` and 100 reaches `Say Maybe Later`. No Tailscale or accounts are needed yet.
 2. **Connect the accounts.** Follow guide Part 2: Tailscale and its three funnel paths, webhook key, Telegram bot, Gemini key, Google Sheet, Google OAuth app (Personal type). Put the real address in the PC copy of `docker-compose.yml` and run `docker compose up -d`. *Done when:* all five credentials are saved in n8n and `tailscale funnel status` lists three webhook paths and no plain `/`.
-3. **Prove the lead qualifier with real services.** Import it, fill in `Settings` and `Build Error Message`, and run the Part 5 tests: approve, repeat, decline, low score, missing email, wrong key. Then publish, test the live address and force one failure to check the alert. Run `backup-n8n.cmd` afterwards.
-4. **Prove the other two workflows.** Set up the Google Form route (including its error workflow), then the workflow builder with real Gemini. Test one generated workflow end to end.
+3. **Prove the lead qualifier with real services.** Import it, fill in `Settings`, check the credential in the three HTTP Request nodes, and run the Part 5 tests: approve, repeat, decline, low score, missing email, wrong key. Then publish, test the live address and force one failure to check the alert. Run `backup-n8n.cmd` afterwards.
+4. **Prove the other workflows.** Set up the Google Form route and the daily summary, then the workflow builder with real Gemini. Test one generated workflow end to end.
 5. **Fix what real use reveals and sync everything.** Correct guide steps that do not match the screens, then update the guide, PDF, zip, PC folder and GitHub together.
 
 #### 8. Critical Code / Config Context
@@ -222,7 +240,8 @@ telegram_chat_id, google_sheet_id, my_name, my_company, what_we_sell, ideal_cust
 qualify_score = 60, repeat_days = 30, approval_hours = 24
 ```
 
-`Settings` in Google Form Leads: `google_sheet_id`, `form_tab_name = "Form Responses 1"`, `leads_per_run = 10`.
+`Settings` in Google Form Leads: `telegram_chat_id`, `google_sheet_id`, `form_tab_name = "Form Responses 1"`, `leads_per_run = 10`.
+`Settings` in Daily Lead Summary: `telegram_chat_id`, `google_sheet_id`, `time_zone = "Etc/UTC"`, `send_after_hour = 8`, `days_to_look_back = 7`.
 `My Settings` in the builder: `timezone = "Etc/UTC"`, `n8n_address = "http://localhost:5678"`.
 
 **Google Sheet headers (row 1, exact)**
@@ -238,8 +257,9 @@ Paste headers from `copy-paste.txt`, which is tab-separated.
 **Status values**
 
 ```text
-Leads.status:  WAITING_APPROVAL -> DRAFT_CREATED | DECLINED | NO_ANSWER
+Leads.status:  NEW -> WAITING_APPROVAL -> DRAFT_CREATED | DECLINED | NO_ANSWER
                COLD | NEEDS_REVIEW | REPEAT_LEAD
+               DONE (typed by me, so the daily summary stops listing that lead)
 Audit.event:   DRAFT_CREATED | DECLINED | NO_ANSWER | COLD | NEEDS_REVIEW | REPEAT_LEAD
 n8n_status:    (empty) | SENT <lead_id> | NOT VALID: ... | WILL RETRY: ...
 ```
@@ -294,6 +314,17 @@ services:
       EXECUTIONS_DATA_MAX_AGE: "168"
     volumes:
       - n8n_data:/home/node/.n8n
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:5678/healthz/readiness"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 2m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: "3"
 volumes:
   n8n_data:
 ```
@@ -322,7 +353,7 @@ tailscale funnel --bg --set-path=/webhook-waiting-telegram http://127.0.0.1:5678
 
 It returns `{"question": "..."}` instead when the request is too vague. `Node Catalog` holds the prompt and the allowed node definitions for 3.7.6. `Check And Prepare` converts this plan into real n8n JSON, so upgrading n8n means checking that catalog too.
 
-**Files to ask me for, by task:** installation: `docker-compose.yml`, `start-n8n.cmd`; lead logic: `lead-qualifier.workflow.json`; form intake: `google-form-leads.workflow.json`; builder: `workflow-builder.json`; guide edits: `guide/index.html`. All are in the public repo. Ask me to remove private values before I paste a filled-in copy.
+**Files to ask me for, by task:** installation: `docker-compose.yml`, `start-n8n.cmd`; lead logic: `lead-qualifier.workflow.json`; form intake: `google-form-leads.workflow.json`; summary: `daily-summary.workflow.json`; builder: `workflow-builder.json`; guide edits: `guide/index.html`. All are in the public repo. Ask me to remove private values before I paste a filled-in copy.
 
 ### Your First Task
 Do NOT start writing code yet. First:

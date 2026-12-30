@@ -18,6 +18,22 @@
       }
     },
     {
+      "id": "969c6fb1-03a1-5fc2-b63c-10761796b08e",
+      "name": "Note 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -60,
+        210
+      ],
+      "parameters": {
+        "content": "Runs by itself when a step above fails, and tells you on Telegram.",
+        "height": 260,
+        "width": 760,
+        "color": 7
+      }
+    },
+    {
       "id": "ef6462bd-e21f-55b8-b60e-597ede2a2346",
       "name": "Every 10 Minutes",
       "type": "n8n-nodes-base.scheduleTrigger",
@@ -49,6 +65,12 @@
       "parameters": {
         "assignments": {
           "assignments": [
+            {
+              "id": "51ce43c3-f557-5c89-8df8-3d1d067db9a3",
+              "name": "telegram_chat_id",
+              "value": "PASTE_YOUR_TELEGRAM_CHAT_ID",
+              "type": "string"
+            },
             {
               "id": "60643e6b-6cea-5de5-b223-4fda9c729fe5",
               "name": "google_sheet_id",
@@ -117,7 +139,7 @@
         40
       ],
       "parameters": {
-        "jsCode": "// Keeps only the answers that have not been handled yet, oldest first.\nconst rows = $input.all().map(item => item.json);\nif (rows.length && !('n8n_status' in rows[0])) {\n  throw new Error('Add a column called n8n_status after the last question in your form answers tab.');\n}\nconst max = Number($('Settings').first().json.leads_per_run) || 10;\n\n// Finds an answer by a word in its question, so \"Your email\" works too.\nconst find = (row, words) => {\n  const key = Object.keys(row).find(k => words.some(w => k.toLowerCase().includes(w)));\n  return key ? String(row[key] ?? '').trim() : '';\n};\n\nreturn rows\n  .filter(row => {\n    const status = String(row.n8n_status ?? '');\n    return status === '' || status.startsWith('WILL RETRY');\n  })\n  .filter(row => find(row, ['mail']) || find(row, ['message', 'help', 'project']))\n  .slice(0, max)\n  .map(row => ({ json: {\n    row_number: row.row_number,\n    lead: {\n      name: find(row, ['your name', 'full name']) || String(row.Name ?? row.name ?? '').trim(),\n      email: find(row, ['mail']),\n      phone: find(row, ['phone', 'mobile']),\n      company: find(row, ['company', 'business']),\n      message: find(row, ['message', 'help', 'project']),\n      source: 'google-form',\n    },\n  } }));"
+        "jsCode": "// Keeps only the answers that have not been handled yet, oldest first.\nconst rows = $input.all().map(item => item.json);\nif (rows.length && !('n8n_status' in rows[0])) {\n  throw new Error('Add a column called n8n_status after the last question in your form answers tab.');\n}\nconst max = Number($('Settings').first().json.leads_per_run) || 10;\n\n// Finds an answer by a word in its question, so \"Your email\" works too.\nconst find = (row, words) => {\n  const key = Object.keys(row).find(k => words.some(w => k.toLowerCase().includes(w)));\n  return key ? String(row[key] ?? '').trim() : '';\n};\n\nreturn rows\n  .filter(row => {\n    const status = String(row.n8n_status ?? '');\n    return status === '' || status.startsWith('WILL RETRY');\n  })\n  // Skips blank rows only. An answer without an email or message is sent too, so it gets marked NOT VALID.\n  .filter(row => Object.entries(row).some(([k, v]) => !['row_number', 'n8n_status'].includes(k) && String(v ?? '').trim()))\n  .slice(0, max)\n  .map(row => ({ json: {\n    row_number: row.row_number,\n    lead: {\n      name: find(row, ['your name', 'full name']) || String(row.Name ?? row.name ?? '').trim(),\n      email: find(row, ['mail']),\n      phone: find(row, ['phone', 'mobile']),\n      company: find(row, ['company', 'business']),\n      message: find(row, ['message', 'help', 'project']),\n      source: 'google-form',\n    },\n  } }));"
       }
     },
     {
@@ -241,6 +263,59 @@
       "retryOnFail": true,
       "maxTries": 3,
       "waitBetweenTries": 5000
+    },
+    {
+      "id": "30504966-be2e-5a4b-a2f6-adf6d8d89eff",
+      "name": "When Something Fails",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        290
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "3d4096a6-deb3-5c98-a0c6-f2334e54e9cf",
+      "name": "Build Error Message",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        290
+      ],
+      "parameters": {
+        "jsCode": "// Writes the alert. At most one every 6 hours, because this workflow tries again by itself.\nconst memory = $getWorkflowStaticData('global');\nif (Date.now() - (memory.last_alert ?? 0) < 6 * 60 * 60 * 1000) return [];\nmemory.last_alert = Date.now();\n\nconst run = $input.first().json;\nconst settings = $('Settings').params.assignments.assignments;\n// Telegram treats _ * ` [ as formatting, so put a backslash before them.\nconst tg = (value) => String(value ?? 'unknown').slice(0, 300).replace(/([_*`\\[])/g, '\\\\$1');\n\nreturn [{ json: {\n  telegram_chat_id: settings.find((row) => row.name === 'telegram_chat_id').value,\n  text: `*Google Form Leads failed*\nStep: ${tg(run.execution?.lastNodeExecuted)}\nError: ${tg(run.execution?.error?.message ?? run.trigger?.error?.message)}\n\nNo answers are lost. They stay in your sheet, and n8n tries again every 10 minutes. You get at most one message like this every 6 hours.`,\n} }];"
+      }
+    },
+    {
+      "id": "92d5ab33-a5e3-5ac7-990a-496fa4962871",
+      "name": "Send Error Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.3,
+      "position": [
+        480,
+        290
+      ],
+      "parameters": {
+        "resource": "message",
+        "operation": "sendMessage",
+        "chatId": "={{ $json.telegram_chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "credentials": {
+        "telegramApi": {
+          "id": "",
+          "name": "Telegram account"
+        }
+      },
+      "webhookId": "7b2b7e10-65d0-51e7-b979-7b8b3ce5998b",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000
     }
   ],
   "connections": {
@@ -304,6 +379,28 @@
         [
           {
             "node": "Mark The Answer",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "When Something Fails": {
+      "main": [
+        [
+          {
+            "node": "Build Error Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Error Message": {
+      "main": [
+        [
+          {
+            "node": "Send Error Alert",
             "type": "main",
             "index": 0
           }
